@@ -30,6 +30,17 @@ QDBusMessage daemonCall(const QString &method)
     return QDBusMessage::createMethodCall(kService, "/org/victuskontrol/Daemon", "org.victuskontrol.Daemon1", method);
 }
 
+QDBusMessage watcherCall(const QString &method)
+{
+    return QDBusMessage::createMethodCall("org.victuskontrol.Agent", "/org/victuskontrol/Agent",
+                                          "org.victuskontrol.Agent1", method);
+}
+
+bool watcherNeeded(const Settings &s)
+{
+    return s.gameMode || s.memoryPressureAction != "nothing";
+}
+
 QDBusMessage systemdCall(const QString &method)
 {
     return QDBusMessage::createMethodCall("org.freedesktop.systemd1", "/org/freedesktop/systemd1",
@@ -89,7 +100,7 @@ Backend::Backend(QObject *parent)
     m_limitTimer.setInterval(600);
     connect(&m_limitTimer, &QTimer::timeout, this, &Backend::applyMemoryLimits);
     m_unitDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/systemd/user";
-    switchMemoryWatch();
+    switchWatcher();
     readVersions();
     setActive(true);
 }
@@ -158,6 +169,7 @@ void Backend::sample()
     readMemory();
 
     refreshService();
+    refreshGame();
     readModes(); // System Settings can change these too
     remember(m_cpuHistory, s.cpuTemp);
     remember(m_gpuHistory, m_gpu.temp);
@@ -214,12 +226,39 @@ void Backend::applyMemoryLimits()
     });
 }
 
-// The watch is a small process of its own, so it works while this window is closed.
-void Backend::switchMemoryWatch()
+// The watcher is a small process of its own, so it works while this window is closed.
+void Backend::switchWatcher()
 {
-    QDBusMessage call = systemdCall(m_settings.memoryPressureAction == "nothing" ? "StopUnit" : "StartUnit");
+    QDBusMessage call = systemdCall(watcherNeeded(m_settings) ? "StartUnit" : "StopUnit");
     call << "victus-memory.service" << "replace";
     QDBusConnection::sessionBus().asyncCall(call);
+}
+
+void Backend::refreshGame()
+{
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(watcherCall("Status")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<QString> reply = *w;
+        w->deleteLater();
+        const QVariantMap game = reply.isError()
+            ? QVariantMap() : QJsonDocument::fromJson(reply.value().toUtf8()).object().toVariantMap();
+        if (game == m_game)
+            return;
+        m_game = game;
+        Q_EMIT gameChanged();
+    });
+}
+
+void Backend::countAsGame(const QString &app, const QString &answer)
+{
+    Settings s = m_settings;
+    s.gameApps.removeAll(app);
+    s.notGames.removeAll(app);
+    if (answer == "yes")
+        s.gameApps.append(app);
+    else if (answer == "no")
+        s.notGames.append(app);
+    store(s);
 }
 
 void Backend::readVersions()
@@ -259,6 +298,13 @@ QVariantMap Backend::settings() const
         {"memoryPressureAction", s.memoryPressureAction},
         {"showDropCaches", s.showDropCaches},
         {"updateMode", s.updateMode},
+        {"gameMode", s.gameMode},
+        {"gamePerformance", s.gamePerformance},
+        {"gameFan", s.gameFan},
+        {"gameOnBattery", s.gameOnBattery},
+        {"gameNotify", s.gameNotify},
+        {"gameApps", s.gameApps},
+        {"notGames", s.notGames},
         {"fanCurve1", curveToVariant(s.fanCurve1)},
         {"fanCurve2", curveToVariant(s.fanCurve2)},
     };
@@ -282,11 +328,22 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "memoryPressureAction") s.memoryPressureAction = value.toString();
     else if (key == "showDropCaches") s.showDropCaches = value.toBool();
     else if (key == "updateMode") s.updateMode = value.toString();
+    else if (key == "gameMode") s.gameMode = value.toBool();
+    else if (key == "gamePerformance") s.gamePerformance = value.toBool();
+    else if (key == "gameFan") s.gameFan = value.toString();
+    else if (key == "gameOnBattery") s.gameOnBattery = value.toBool();
+    else if (key == "gameNotify") s.gameNotify = value.toBool();
     else {
         qWarning("Unknown setting: %s", qPrintable(key));
         return;
     }
     store(s);
+    // Choosing a mode by hand during a game ends the game's own one.
+    if (key == "fanMode" && !m_service["gameFans"].toString().isEmpty()) {
+        QDBusMessage call = daemonCall("SetGameFans");
+        call << QString();
+        QDBusConnection::systemBus().asyncCall(call);
+    }
 }
 
 void Backend::setFixedRpm(int fan, int rpm)
@@ -311,13 +368,24 @@ void Backend::setCurvePoint(int fan, int index, int percent)
 
 void Backend::store(const Settings &s)
 {
-    const QString watched = m_settings.memoryPressureAction;
+    const Settings before = m_settings;
     m_settings = sanitized(s);
     m_saveError = saveSettings(m_settingsPath, m_settings)
         ? QString() : tr("Ayarlar kaydedilemedi: %1").arg(m_settingsPath);
     Q_EMIT settingsChanged();
-    if (m_settings.memoryPressureAction != watched)
-        switchMemoryWatch();
+    if (watcherNeeded(m_settings) != watcherNeeded(before))
+        switchWatcher();
+    const auto game = [](const Settings &v) {
+        return std::tuple(v.gameMode, v.gamePerformance, v.gameFan, v.gameOnBattery, v.gameApps, v.notGames);
+    };
+    if (game(m_settings) != game(before)) {
+        auto *w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(watcherCall("Refresh")), this);
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+            w->deleteLater();
+            refreshGame();
+            refreshService();
+        });
+    }
     if (m_serviceRunning)
         m_sendTimer.start();
 }

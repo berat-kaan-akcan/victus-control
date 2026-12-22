@@ -9,7 +9,7 @@ qt_add_qml_module(victusui
   QML_FILES
     qml/Theme.qml qml/Main.qml
     qml/OverviewPage.qml qml/FansPage.qml qml/KeyboardPage.qml qml/BatteryPage.qml
-    qml/MemoryPage.qml qml/GpuPage.qml qml/DriversPage.qml qml/SettingsPage.qml
+    qml/MemoryPage.qml qml/GamesPage.qml qml/GpuPage.qml qml/DriversPage.qml qml/SettingsPage.qml
     qml/PageFrame.qml qml/Txt.qml qml/Icon.qml qml/Notice.qml qml/Panel.qml qml/Tip.qml
     qml/Segmented.qml qml/Toggle.qml qml/Stepper.qml qml/SettingRow.qml qml/ChargeSettings.qml
     qml/FanDial.qml qml/Sparkline.qml qml/CurveEditor.qml qml/Meter.qml qml/Fact.qml

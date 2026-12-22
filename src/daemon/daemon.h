@@ -5,10 +5,12 @@
 #include "telemetry.h"
 
 #include <QDBusContext>
+#include <QDBusServiceWatcher>
 #include <QElapsedTimer>
 #include <QObject>
 #include <QProcess>
 #include <QTimer>
+#include <memory>
 
 // The only part that writes to the hardware. Runs as root, accepts settings over D-Bus.
 class Daemon : public QObject, protected QDBusContext {
@@ -29,10 +31,13 @@ public Q_SLOTS:
     // JSON settings; returns an empty string or what went wrong.
     Q_SCRIPTABLE QString ApplySettings(const QString &json);
     Q_SCRIPTABLE QString Status();
+    // fixed | curve | max for as long as the caller stays on the bus, empty to end it. Never stored.
+    Q_SCRIPTABLE QString SetGameFans(const QString &mode);
     void onPrepareForSleep(bool goingToSleep);
 
 private:
     void tick();
+    void endGameFans();
     void pollGpu();
     void applyCharge(const Snapshot &s);
     QString problem() const;
@@ -43,6 +48,8 @@ private:
     Telemetry m_telemetry;
     FanDevice m_fans;
     FanPolicy m_policy;
+    QString m_gameFans;
+    std::unique_ptr<QDBusServiceWatcher> m_gameCaller;
     FanCommand m_command;
     QString m_error;
     ChargeDevice m_charge;

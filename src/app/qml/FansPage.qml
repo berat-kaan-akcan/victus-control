@@ -19,9 +19,18 @@ PageFrame {
                 return "Sıcaklık sınırı aşıldı. Fanlar soğuyana kadar tam hızda.";
             if (Backend.service.reason === "no-sensor")
                 return "Sıcaklık okunamıyor. Güvenlik için fanlar otomatikte.";
+            if (Backend.service.reason === "handover")
+                return "Bilgisayar soğuyana kadar fanları uygulama yönetiyor, sonra kontrol bilgisayara geçecek.";
             return "";
         }
-        problem: Backend.serviceRunning
+        problem: Backend.serviceRunning && Backend.service.reason !== "handover"
+    }
+
+    Notice {
+        text: {
+            const fans = { "fixed": "sabit devirde", "curve": "eğriyle çalışıyor", "max": "tam hızda" }[Backend.service.gameFans];
+            return fans ? "Oyun modu açık, fanlar şimdi " + fans + ". Aşağıdan bir mod seçersen o geçerli olur." : "";
+        }
     }
 
     Segmented {

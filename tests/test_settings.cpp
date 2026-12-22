@@ -19,7 +19,22 @@ private slots:
         QCOMPARE(s.memoryPressureAction, "notify");
         QVERIFY(!s.showDropCaches);
         QCOMPARE(s.updateMode, "full");
+        QVERIFY(s.gameMode && s.gamePerformance && s.gameNotify && !s.gameOnBattery);
+        QCOMPARE(s.gameFan, "keep");
         QCOMPARE(sanitized(s), s);
+    }
+    void gameSettingsSurviveAndAreChecked() {
+        Settings s;
+        s.gameMode = s.gamePerformance = s.gameNotify = false;
+        s.gameOnBattery = true;
+        s.gameFan = "max";
+        s.gameApps = {"Blender", "Ünlü Oyun", "Blender", "", "bad\nname", QString(300, 'x')};
+        s.notGames = {"DOOM"};
+        const Settings r = settingsFromJson(settingsToJson(s));
+        QCOMPARE(r.gameApps, QStringList({"Blender", "Ünlü Oyun"}));
+        QCOMPARE(r, sanitized(s));
+        s.gameFan = "warp";
+        QCOMPARE(sanitized(s).gameFan, "keep");
     }
     void clampsOutOfRange() {
         Settings s;

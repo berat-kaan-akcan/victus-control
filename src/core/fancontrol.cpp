@@ -8,6 +8,9 @@
 namespace {
 
 constexpr double kCoolDown = 10; // degrees below the limit before the curve takes over again
+constexpr double kStalled = 75; // fans must turn from here on, whoever drives them
+constexpr double kCoolEnough = 60; // the firmware may have its two minutes without fans
+constexpr int kStalledRpm = 1000;
 constexpr double kHysteresis = 3; // ignore drops smaller than this, so the fans do not hunt
 
 int wholeHundred(double rpm)
@@ -35,7 +38,41 @@ double curveAt(const QList<CurvePoint> &c, double temp)
     return c.last().percent;
 }
 
-FanCommand FanPolicy::decide(const Settings &s, std::optional<double> cpu, std::optional<double> gpu)
+FanCommand FanPolicy::curve(const Settings &s, double temp)
+{
+    if (!m_curveTemp || temp > *m_curveTemp || temp < *m_curveTemp - kHysteresis)
+        m_curveTemp = temp;
+    return {FanCommand::Manual,
+            wholeHundred(curveAt(s.fanCurve1, *m_curveTemp) * kMaxRpm / 100),
+            wholeHundred(curveAt(s.fanCurve2, *m_curveTemp) * kMaxRpm / 100), {}};
+}
+
+FanCommand FanPolicy::automatic(std::optional<double> temp, std::optional<int> fanRpm)
+{
+    if (!temp)
+        return {};
+    const bool lettingGo = m_lastMode && *m_lastMode != FanCommand::Auto && !m_bridging;
+    if (lettingGo ? *temp >= kCoolEnough : *temp >= kStalled && fanRpm && *fanRpm < kStalledRpm)
+        m_bridging = true;
+    else if (*temp < kCoolEnough)
+        m_bridging = false;
+    if (!m_bridging)
+        return {};
+    FanCommand c = curve(Settings(), *temp);
+    c.reason = QStringLiteral("handover");
+    return c;
+}
+
+FanCommand FanPolicy::decide(const Settings &s, std::optional<double> cpu, std::optional<double> gpu,
+                             std::optional<int> fanRpm)
+{
+    const FanCommand c = choose(s, cpu, gpu, fanRpm);
+    m_lastMode = c.mode;
+    return c;
+}
+
+FanCommand FanPolicy::choose(const Settings &s, std::optional<double> cpu, std::optional<double> gpu,
+                             std::optional<int> fanRpm)
 {
     const double release = m_overheated ? kCoolDown : 0;
     const bool cpuHot = cpu && (m_overheated ? *cpu > s.cpuMaxTemp - release : *cpu >= s.cpuMaxTemp);
@@ -44,10 +81,11 @@ FanCommand FanPolicy::decide(const Settings &s, std::optional<double> cpu, std::
     if (m_overheated)
         return {FanCommand::Max, 0, 0, QStringLiteral("overheat")};
 
+    if (s.fanMode != "fixed" && s.fanMode != "curve" && s.fanMode != "max")
+        return automatic(cpu ? std::optional(std::max(*cpu, gpu.value_or(0))) : std::nullopt, fanRpm);
+    m_bridging = false;
     if (s.fanMode == "max")
         return {FanCommand::Max, 0, 0, {}};
-    if (s.fanMode != "fixed" && s.fanMode != "curve")
-        return {};
     if (!cpu)
         return {FanCommand::Auto, 0, 0, QStringLiteral("no-sensor")};
 
@@ -57,11 +95,7 @@ FanCommand FanPolicy::decide(const Settings &s, std::optional<double> cpu, std::
         const int floor = temp >= 70 ? rpmFromPercent(40) : 0;
         return {FanCommand::Manual, std::max(s.fixedRpm1, floor), std::max(s.fixedRpm2, floor), {}};
     }
-    if (!m_curveTemp || temp > *m_curveTemp || temp < *m_curveTemp - kHysteresis)
-        m_curveTemp = temp;
-    return {FanCommand::Manual,
-            wholeHundred(curveAt(s.fanCurve1, *m_curveTemp) * kMaxRpm / 100),
-            wholeHundred(curveAt(s.fanCurve2, *m_curveTemp) * kMaxRpm / 100), {}};
+    return curve(s, temp);
 }
 
 FanDevice::FanDevice(const QString &root)
@@ -81,6 +115,10 @@ QString FanDevice::apply(const FanCommand &c)
         return {};
 
     const QString enable = m_dir + "/pwm1_enable";
+    if (!m_last && c.mode == FanCommand::Auto && slurp(enable) == QByteArray::number(FanCommand::Auto)) {
+        m_last = c;
+        return {};
+    }
     QString error;
     if (!m_last || m_last->mode != c.mode) {
         if (!spit(enable, c.mode))

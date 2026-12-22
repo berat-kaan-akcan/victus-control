@@ -12,6 +12,7 @@ struct AppMemory {
     QString name;
     qint64 ramMb = 0, swapMb = 0;
     QStringList dirs; // control groups, one per systemd unit
+    bool game = false; // by its desktop entry
     QStringList units() const;
 };
 

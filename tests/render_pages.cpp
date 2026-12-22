@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -108,6 +109,7 @@ int main(int argc, char **argv)
     auto *backend = engine.singletonInstance<Backend *>("VictusKontrol", "Backend");
     QFile::remove(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/victus-kontrol/settings.json");
     QFile modes(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/powerdevilrc");
+    QDir().mkpath(QFileInfo(modes).path());
     if (modes.open(QIODevice::WriteOnly))
         modes.write("[AC][Performance]\nPowerProfile=performance\n[Battery][Performance]\nPowerProfile=power-saver\n"
                     "[Battery][RunScript]\nProfileLoadCommand=kscreen-doctor output.eDP-1.mode.1920x1080@60\n");
@@ -122,7 +124,7 @@ int main(int argc, char **argv)
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     window->resize(argc > 3 ? atoi(argv[2]) : 1000, argc > 3 ? atoi(argv[3]) : 680);
 
-    for (const char *page : {"OverviewPage", "FansPage", "KeyboardPage", "BatteryPage", "MemoryPage",
+    for (const char *page : {"OverviewPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
                              "GpuPage", "DriversPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
@@ -177,6 +179,29 @@ int main(int argc, char **argv)
     window->grabWindow().save(out.filePath("DriversPage-selected.png"));
     if (!click("installButton"))
         return 10;
+    // The game's fan mode reaches the service, a mode picked by hand ends it, and "not a game" ends the rest.
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("GamesPage")));
+    backend->set("gameFan", "max");
+    const auto gameFans = [&] { return backend->service()["gameFans"].toString(); };
+    if (!QTest::qWaitFor([&] { return gameFans() == "max"; }, 4000))
+        return 11;
+    if (!click("addGame"))
+        return 11;
+    const QString first = backend->apps().value(0).toMap()["name"].toString();
+    if (!click(qPrintable("yes-" + first)) || backend->settings()["gameApps"].toStringList() != QStringList{first})
+        return 11;
+    window->grabWindow().save(out.filePath("GamesPage-adding.png"));
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("FansPage")));
+    QTest::qWait(300);
+    window->grabWindow().save(out.filePath("FansPage-game.png"));
+    backend->set("fanMode", backend->settings()["fanMode"]);
+    if (!QTest::qWaitFor([&] { return gameFans().isEmpty(); }, 4000))
+        return 11;
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("GamesPage")));
+    QTest::qWait(300);
+    if (!click("no-Hades") || !QTest::qWaitFor([&] { return backend->game()["game"].toString().isEmpty(); }, 4000))
+        return 11;
+    fprintf(stderr, "game mode: follows, yields and stops\n");
     const auto limitOf = [&] { return backend->apps().value(0).toMap()["limit"].toInt(); };
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("MemoryPage")));
     QTest::qWait(300);

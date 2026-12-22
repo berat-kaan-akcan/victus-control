@@ -10,7 +10,7 @@ echo $((400<<20)) >$A/app-big-1.scope/memory.current; echo $((40<<20)) >$A/app-s
 is() { if [ "$2" == "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', want '$3'"; fails=1; fi; }
 clean() { : >$A/app-big-1.scope/memory.reclaim; : >$A/app-small-2.scope/memory.reclaim; }
 pressure() { echo "some avg10=$1 avg60=0.00 avg300=0.00 total=0" >$R/proc/pressure/memory; }
-setting() { echo "{\"memoryPressureAction\":\"$1\"}" >$R/config/victus-kontrol/settings.json; }
+setting() { echo "{\"memoryPressureAction\":\"$1\",\"gameMode\":false}" >$R/config/victus-kontrol/settings.json; }
 start() { $W --root $R --interval 100 2>/dev/null & PID=$!; }
 dbus-monitor --session "member='Notify'" >$R/log 2>/dev/null & MON=$!
 

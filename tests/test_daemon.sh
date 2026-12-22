@@ -25,6 +25,16 @@ is "fan 1 speed" "$(cat $H/pwm1)" 141
 is "fan 2 speed" "$(cat $H/pwm2)" 154
 is "rejects junk" "$(call ApplySettings 'junk')" "('settings are not valid JSON',)"
 is "keyboard colour" "$(cat $L/multi_intensity)" "255 0 0"
+# A game's fan mode ends with the program that asked for it: the call below leaves the bus at once.
+is "refuses an unknown game mode" "$(call SetGameFans warp)" "('unknown fan mode',)"
+is "accepts a game mode" "$(call SetGameFans max)" "('',)"
+sleep 0.3; is "it ends when the caller is gone" "$(cat $H/pwm1_enable)" 1
+python3 "$(dirname "$0")/hold_game_fans.py" & HOLD=$!; sleep 1
+is "a caller that stays keeps full speed" "$(cat $H/pwm1_enable)" 0
+is "the chosen mode is not overwritten" "$(call Status | grep -o '"fanMode":"[^"]*"')" '"fanMode":"fixed"'
+is "and not stored" "$(grep -c '"fanMode": "fixed"' $R/state.json)" 1
+kill -KILL $HOLD; wait $HOLD 2>/dev/null; sleep 0.3
+is "a killed caller gives the fans back" "$(cat $H/pwm1_enable)" 1
 echo 70 >$C; echo 96000 >$T/temp1_input; sleep 2.3
 is "charging pauses at the limit" "$(cat $B)" inhibit
 is "overheat forces max" "$(cat $H/pwm1_enable)" 0

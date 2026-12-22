@@ -71,17 +71,20 @@ void Daemon::pollGpu()
 
 void Daemon::tick()
 {
+    Settings fans = m_settings;
+    if (!m_gameFans.isEmpty())
+        fans.fanMode = m_gameFans;
     const Snapshot s = m_telemetry.read();
     if (s.gpuAsleep) {
         m_gpu = GpuReading();
         m_sinceGpuPoll.invalidate();
-    } else if (m_settings.fanMode == "fixed" || m_settings.fanMode == "curve") {
+    } else if (fans.fanMode == "fixed" || fans.fanMode == "curve" || m_command.mode == FanCommand::Manual) {
         pollGpu();
     } else {
         m_gpu = GpuReading(); // the firmware watches the GPU itself in these modes
     }
 
-    m_command = m_policy.decide(m_settings, s.cpuTemp, m_gpu.temp);
+    m_command = m_policy.decide(fans, s.cpuTemp, m_gpu.temp, s.fan1Rpm);
     m_error = m_fans.apply(m_command);
     if (!m_error.isEmpty())
         qWarning("fan control: %s", qPrintable(m_error));
@@ -119,10 +122,39 @@ QString Daemon::ApplySettings(const QString &json)
     return problem();
 }
 
+void Daemon::endGameFans()
+{
+    m_gameCaller.reset();
+    m_gameFans.clear();
+}
+
+QString Daemon::SetGameFans(const QString &mode)
+{
+    if (!QStringList{"", "fixed", "curve", "max"}.contains(mode))
+        return QStringLiteral("unknown fan mode");
+    if (!callerMayChange())
+        return QStringLiteral("not authorized");
+    endGameFans();
+    if (!mode.isEmpty() && calledFromDBus()) {
+        m_gameFans = mode;
+        // If the caller crashes, the user's own mode has to come back.
+        m_gameCaller = std::make_unique<QDBusServiceWatcher>(message().service(), connection(),
+                                                             QDBusServiceWatcher::WatchForUnregistration);
+        connect(m_gameCaller.get(), &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+            m_gameCaller.release()->deleteLater(); // it is the sender
+            endGameFans();
+            tick();
+        });
+    }
+    tick();
+    return m_error;
+}
+
 QString Daemon::Status()
 {
     return QString::fromUtf8(QJsonDocument(QJsonObject{
         {"fanMode", m_settings.fanMode},
+        {"gameFans", m_gameFans},
         {"applied", m_command.mode == FanCommand::Auto ? "auto" : m_command.mode == FanCommand::Max ? "max" : "manual"},
         {"rpm1", m_command.rpm1},
         {"rpm2", m_command.rpm2},

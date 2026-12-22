@@ -42,6 +42,7 @@ Window {
                     model: [
                         { page: "OverviewPage", text: "Genel", icon: "gauge" },
                         { page: "FansPage", text: "Fanlar", icon: "fan" },
+                        { page: "GamesPage", text: "Oyun modu", icon: "game" },
                         { page: "KeyboardPage", text: "Klavye", icon: "keyboard" },
                         { page: "BatteryPage", text: "Pil", icon: "battery" },
                         { page: "MemoryPage", text: "Bellek", icon: "memory" },

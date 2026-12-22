@@ -54,6 +54,49 @@ private slots:
         const FanCommand c = FanPolicy().decide(with("curve"), 45, 80);
         QCOMPARE(c.rpm1, 4400); // 75 % of 5800
     }
+    void autoNeverLeavesAHotComputerWithoutFans() {
+        Settings s;
+        FanPolicy p;
+        QCOMPARE(p.decide(s, 74, {}, 0).mode, FanCommand::Auto);   // cool enough for resting fans
+        QCOMPARE(p.decide(s, 80, {}, 3900).mode, FanCommand::Auto); // the firmware is doing its job
+        const FanCommand c = p.decide(s, 80, {}, 0);
+        QCOMPARE(c.mode, FanCommand::Manual);
+        QCOMPARE(c.rpm1, 4400);
+        QCOMPARE(c.reason, "handover");
+        QCOMPARE(p.decide(s, 65, {}, 3000).mode, FanCommand::Manual); // not hot again within two minutes
+        QCOMPARE(p.decide(s, 59, {}, 3000).mode, FanCommand::Auto);
+        QCOMPARE(p.decide(s, 62, {}, 0).mode, FanCommand::Auto);
+    }
+    void overheatInAutoDoesNotLoop() {
+        Settings s;
+        FanPolicy p;
+        p.decide(s, 70, {}, 2000);
+        QCOMPARE(p.decide(s, 95, {}, 2000).mode, FanCommand::Max);
+        QCOMPARE(p.decide(s, 80, {}, 5000).mode, FanCommand::Manual); // used to be Auto, which stopped the fans
+        QCOMPARE(p.decide(s, 55, {}, 3000).mode, FanCommand::Auto);
+    }
+    void returningToAutoWaitsUntilCool() {
+        Settings s;
+        FanPolicy p;
+        s.fanMode = "max";
+        p.decide(s, 80, {}, 5000);
+        s.fanMode = "auto";
+        QCOMPARE(p.decide(s, 72, {}, 5000).reason, "handover");
+        s.fanMode = "max";
+        p.decide(s, 50, {}, 5000);
+        s.fanMode = "auto";
+        QCOMPARE(p.decide(s, 50, {}, 5000).mode, FanCommand::Auto);
+    }
+    void autoIsNotRepeatedToTheFirmware() {
+        FakeRoot r;
+        r.write("sys/class/hwmon/hwmon4/name", "hp\n");
+        r.write("sys/class/hwmon/hwmon4/pwm1_enable", "2\n");
+        FanDevice d(r.path());
+        QCOMPARE(d.apply({}), "");
+        QFile f(r.path() + "/sys/class/hwmon/hwmon4/pwm1_enable");
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), "2\n"); // untouched, a write would have dropped the newline
+    }
     void missingSensorFallsBackToAuto() {
         for (const char *mode : {"fixed", "curve"}) {
             const FanCommand c = FanPolicy().decide(with(mode), {}, 50);

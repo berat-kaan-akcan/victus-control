@@ -25,6 +25,8 @@ class Backend : public QObject {
     // Is the fan service running, and what is it doing right now?
     Q_PROPERTY(bool serviceRunning READ serviceRunning NOTIFY serviceChanged)
     Q_PROPERTY(QVariantMap service READ service NOTIFY serviceChanged)
+    // { game, performance, fans } from the watcher; empty while it is not running
+    Q_PROPERTY(QVariantMap game READ game NOTIFY gameChanged)
     // low-power | balanced | performance, as the system reports it
     Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY sampled)
     // { plugged, battery }: what KDE switches to when the charger comes and goes. Empty without KDE.
@@ -56,6 +58,10 @@ public:
 
     QVariantMap sourceModes() const { return m_sourceModes; }
 
+    QVariantMap game() const { return m_game; }
+    // yes | no | auto: does this application count as a game?
+    Q_INVOKABLE void countAsGame(const QString &app, const QString &answer);
+
     // 0 removes the limit.
     Q_INVOKABLE void setMemoryLimit(const QString &app, int mb);
     Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
@@ -72,6 +78,7 @@ Q_SIGNALS:
     void serviceChanged();
     void errorChanged();
     void sourceModesChanged();
+    void gameChanged();
 
 private:
     void sample();
@@ -80,10 +87,11 @@ private:
     void store(const Settings &s);
     void sendSettings();
     void refreshService();
+    void refreshGame();
     void readModes();
     void readMemory();
     void applyMemoryLimits();
-    void switchMemoryWatch();
+    void switchWatcher();
     void finishModeChange(const QString &problem);
     void setError(const QString &e);
 
@@ -92,7 +100,7 @@ private:
     QString m_settingsPath, m_saveError;
     QTimer m_timer, m_sendTimer, m_limitTimer;
     bool m_serviceRunning = false;
-    QVariantMap m_service;
+    QVariantMap m_service, m_game;
     QString m_error, m_powerdevilrc, m_unitDir;
     QHash<QString, QStringList> m_units; // of the running applications
     QVariantMap m_sourceModes;

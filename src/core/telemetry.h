@@ -26,6 +26,7 @@ public:
     // True only when an NVIDIA GPU is present and runtime-suspended.
     bool gpuAsleep() const;
     QString powerProfile() const;
+    std::optional<bool> plugged() const;
 
 private:
     QString m_root;

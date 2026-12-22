@@ -15,6 +15,10 @@ PageFrame {
         text: root.now.supported === false ? "Bu bilgisayar desteklenen model değil (kart 8BBE bekleniyordu). Yalnızca ölçümler gösterilir." : ""
     }
 
+    Notice {
+        text: Backend.game.game ? "Oyun modu: " + Backend.game.game + " açık." + (Backend.game.performance ? " Oyun kapanınca önceki güç moduna dönülür." : "") : ""
+    }
+
     Segmented {
         Layout.fillWidth: true
         strong: true

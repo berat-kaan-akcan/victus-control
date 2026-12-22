@@ -35,6 +35,22 @@ QList<CurvePoint> sanitizedCurve(QList<CurvePoint> c)
     return c;
 }
 
+QStringList sanitizedNames(QStringList names)
+{
+    names.removeIf([](const QString &n) {
+        return n.isEmpty() || n.size() > 200
+            || std::any_of(n.begin(), n.end(), [](QChar c) { return c.category() == QChar::Other_Control; });
+    });
+    names.removeDuplicates();
+    return names.mid(0, 50);
+}
+
+void readNames(const QJsonObject &o, const char *key, QStringList &out)
+{
+    for (const QJsonValue &v : o[key].toArray())
+        out += v.toString();
+}
+
 QJsonArray curveToJson(const QList<CurvePoint> &c)
 {
     QJsonArray a;
@@ -72,6 +88,9 @@ Settings sanitized(Settings s)
     s.fixedRpm1 = std::clamp(s.fixedRpm1, 2000, 5800);
     s.fixedRpm2 = std::clamp(s.fixedRpm2, 2000, 5800);
     oneOf(s.updateMode, {"full", "selected"});
+    oneOf(s.gameFan, {"keep", "fixed", "curve", "max"});
+    s.gameApps = sanitizedNames(s.gameApps);
+    s.notGames = sanitizedNames(s.notGames);
     s.fanCurve1 = sanitizedCurve(s.fanCurve1);
     s.fanCurve2 = sanitizedCurve(s.fanCurve2);
     return s;
@@ -104,6 +123,13 @@ Settings settingsFromJson(const QByteArray &json)
     s.memoryPressureAction = o["memoryPressureAction"].toString(s.memoryPressureAction);
     s.showDropCaches = o["showDropCaches"].toBool(s.showDropCaches);
     s.updateMode = o["updateMode"].toString(s.updateMode);
+    s.gameMode = o["gameMode"].toBool(s.gameMode);
+    s.gamePerformance = o["gamePerformance"].toBool(s.gamePerformance);
+    s.gameFan = o["gameFan"].toString(s.gameFan);
+    s.gameOnBattery = o["gameOnBattery"].toBool(s.gameOnBattery);
+    s.gameNotify = o["gameNotify"].toBool(s.gameNotify);
+    readNames(o, "gameApps", s.gameApps);
+    readNames(o, "notGames", s.notGames);
     readCurve(o, "fanCurve1", s.fanCurve1);
     readCurve(o, "fanCurve2", s.fanCurve2);
     return sanitized(s);
@@ -130,6 +156,13 @@ QByteArray settingsToJson(const Settings &in)
         {"memoryPressureAction", s.memoryPressureAction},
         {"showDropCaches", s.showDropCaches},
         {"updateMode", s.updateMode},
+        {"gameMode", s.gameMode},
+        {"gamePerformance", s.gamePerformance},
+        {"gameFan", s.gameFan},
+        {"gameOnBattery", s.gameOnBattery},
+        {"gameNotify", s.gameNotify},
+        {"gameApps", QJsonArray::fromStringList(s.gameApps)},
+        {"notGames", QJsonArray::fromStringList(s.notGames)},
         {"fanCurve1", curveToJson(s.fanCurve1)},
         {"fanCurve2", curveToJson(s.fanCurve2)},
     };

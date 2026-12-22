@@ -18,24 +18,48 @@ std::optional<qint64> readBytes(const QString &path)
     return ok ? std::optional(v) : std::nullopt;
 }
 
+struct DesktopEntry {
+    QString name;
+    bool game = false;
+};
+
+// Launchers and tools carry the Game category too, but having one open is not playing.
+bool isGame(const QString &id, const QStringList &categories)
+{
+    static const QStringList launchers{"steam", "com.valvesoftware.Steam", "lutris", "net.lutris.Lutris", "heroic",
+        "com.heroicgameslauncher.hgl", "org.prismlauncher.PrismLauncher", "org.multimc.MultiMC", "minecraft-launcher",
+        "com.usebottles.bottles", "faugus-launcher", "io.github.Faugus.faugus-launcher", "itch", "io.itch.itch",
+        "page.kramo.Cartridges", "com.atlauncher.ATLauncher"};
+    static const QStringList tools{"PackageManager", "FileTransfer", "LauncherStore", "GameTool", "Settings", "Utility",
+                                   "System", "Development"};
+    return categories.contains("Game") && !launchers.contains(id)
+        && std::none_of(tools.begin(), tools.end(), [&](auto &t) { return categories.contains(t); });
+}
+
 // The human-readable name from the application's .desktop file, or the id itself.
-QString desktopName(const QString &root, const QString &id)
+DesktopEntry desktopEntry(const QString &root, const QString &id)
 {
     for (const QString &dir : {root + "/usr/share/applications/",
                                root + "/var/lib/flatpak/exports/share/applications/",
+                               root + QDir::homePath() + "/.local/share/flatpak/exports/share/applications/",
                                root + QDir::homePath() + "/.local/share/applications/"}) {
         QFile f(dir + id + ".desktop");
         if (!f.open(QIODevice::ReadOnly))
             continue;
+        DesktopEntry entry;
         bool inEntry = false;
         for (const QByteArray &line : f.readAll().split('\n')) {
             if (line.startsWith('['))
                 inEntry = line.trimmed() == "[Desktop Entry]";
             else if (inEntry && line.startsWith("Name="))
-                return QString::fromUtf8(line.mid(5)).trimmed();
+                entry.name = QString::fromUtf8(line.mid(5)).trimmed();
+            else if (inEntry && line.startsWith("Categories="))
+                entry.game = isGame(id, QString::fromUtf8(line.mid(11)).trimmed().split(u';'));
         }
+        if (!entry.name.isEmpty())
+            return entry;
     }
-    return id;
+    return {id, false};
 }
 
 } // namespace
@@ -91,6 +115,7 @@ QList<AppMemory> readApps(const QString &root, uint uid)
     struct Use {
         qint64 ram = 0, swap = 0;
         QStringList dirs;
+        bool game = false;
     };
     QHash<QString, Use> bytes;
     QDirIterator it(base, {"*.scope", "*.service"}, QDir::Dirs | QDir::NoDotAndDotDot,
@@ -104,14 +129,16 @@ QList<AppMemory> readApps(const QString &root, uint uid)
         const auto ram = readBytes(dir + "/memory.current");
         if (!ram)
             continue; // the application closed while we were scanning
-        auto &b = bytes[desktopName(root, appNameFromUnit(it.fileName()))];
+        const DesktopEntry entry = desktopEntry(root, appNameFromUnit(it.fileName()));
+        auto &b = bytes[entry.name];
+        b.game = b.game || entry.game;
         b.dirs += dir;
         b.ram += *ram;
         b.swap += readBytes(dir + "/memory.swap.current").value_or(0);
     }
     QList<AppMemory> out;
     for (auto i = bytes.cbegin(); i != bytes.cend(); ++i)
-        out.append({i.key(), i->ram / (1 << 20), i->swap / (1 << 20), i->dirs});
+        out.append({i.key(), i->ram / (1 << 20), i->swap / (1 << 20), i->dirs, i->game});
     std::sort(out.begin(), out.end(), [](const AppMemory &a, const AppMemory &b) {
         const qint64 ta = a.ramMb + a.swapMb, tb = b.ramMb + b.swapMb;
         return ta != tb ? ta > tb : a.name < b.name;

@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.6.0).
+Geliştirme aşamasında (0.7.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -16,6 +16,7 @@ Geliştirme aşamasında (0.6.0).
 | Sessiz, Dengeli, Performans modları | Çalışıyor |
 | Şarjda ve pilde ayrı mod, pilde 60 Hz ekran (KDE Plasma) | Çalışıyor |
 | Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Çalışıyor, ölçülen devir seçilenden yaklaşık 100 sapabilir |
+| Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
 | Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
@@ -43,6 +44,21 @@ Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir
 
 ![Klavye sayfası](docs/gorseller/klavye.png)
 
+## Oyun modu
+
+Bir oyun açılınca performans moduna geçilir, istenirse fanlar da sabit devre, eğriye veya tam hıza alınır. Oyun kapanınca ikisi de eski haline döner. Senin fan ve güç ayarların değiştirilmez: oyun sırasında elle başka bir mod seçersen o geçerli olur. Pildeyken yalnızca istenirse çalışır.
+
+Tanınan oyunlar:
+
+- Steam, Lutris, Heroic ve Prism Launcher'dan açılanlar
+- Wine ile açılan Windows programları
+- `game-performance` komutuyla açılanlar
+- Menüde oyun kategorisinde duran uygulamalar (başlatıcıların kendisi hariç)
+
+Tanınmayan bir uygulama Oyun modu sayfasından eklenebilir, yanlış tanınan biri listeden çıkarılabilir.
+
+![Oyun modu sayfası](docs/gorseller/oyun.png)
+
 ## Pil sınırı
 
 BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabilir. Sınırı bu yüzden servis tutar: bilgisayar kapalıyken çalışmaz, servis durunca pil yeniden normal şarj olur.
@@ -51,7 +67,7 @@ BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabili
 
 Bellek sayfasında bir uygulamaya sınır koyunca `~/.config/systemd/user` altına küçük bir ayar dosyası yazılır (`MemoryHigh`). Uygulama kapanmaz, sınırı aşan belleği sıkıştırılır. Sınır pencere kapalıyken ve uygulama yeniden açıldığında da geçerlidir. Uygulamanın birden çok penceresi ayrı süreç grubundaysa sınır her birine ayrı uygulanır.
 
-`victus-memory`, RAM sıkışınca haber veren küçük bir kullanıcı servisidir. Ayarlardan "Hiçbir şey" seçilirse çalışmaz.
+`victus-memory`, RAM sıkışınca haber veren ve açılan oyunları fark eden küçük bir kullanıcı servisidir. Ayarlardan bellek için "Hiçbir şey" seçilir ve oyun modu kapatılırsa çalışmaz.
 
 ## Güncellemeler
 
@@ -63,6 +79,7 @@ Sürücüler sayfası `checkupdates`, `paru` veya `yay` ve `fwupdmgr` ile bekley
 
 - İşlemci 95 °C'ye veya ekran kartı 87 °C'ye ulaşırsa fanlar her modda tam hıza çıkar. Sınırlar ayarlardan düşürülebilir.
 - Sıcaklık okunamazsa veya servis çökerse fanlar güvenli duruma geçer.
+- Bu modelde BIOS, kontrol kendisine geri verilince fanları 2 dakika kapalı tutar. Bilgisayar sıcaksa servis bu yüzden 60 °C'nin altına inene kadar fanları kendisi yönetir. Otomatik modda fanlar 75 °C'de hâlâ duruyorsa yine devreye girer.
 - 70 °C ve üstünde devir 2400'ün altına inmez.
 
 ## Geliştirme

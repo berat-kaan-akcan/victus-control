@@ -2,6 +2,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 struct CurvePoint {
     int temp = 0, percent = 0;
@@ -26,6 +27,12 @@ struct Settings {
     QString memoryPressureAction = QStringLiteral("notify"); // notify | limit | nothing
     bool showDropCaches = false;
     QString updateMode = QStringLiteral("full");             // full | selected
+    bool gameMode = true;
+    bool gamePerformance = true;
+    QString gameFan = QStringLiteral("keep");                // keep | fixed | curve | max
+    bool gameOnBattery = false;
+    bool gameNotify = true;
+    QStringList gameApps, notGames;                          // names that override the automatic detection
     QList<CurvePoint> fanCurve1{{40, 0}, {50, 20}, {60, 35}, {70, 50}, {80, 75}, {90, 100}};
     QList<CurvePoint> fanCurve2{{40, 0}, {50, 20}, {60, 35}, {70, 50}, {80, 75}, {90, 100}};
     bool operator==(const Settings &) const = default;

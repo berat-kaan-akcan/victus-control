@@ -63,9 +63,24 @@ QString Telemetry::powerProfile() const
     return readText(m_root + "sys/firmware/acpi/platform_profile");
 }
 
+std::optional<bool> Telemetry::plugged() const
+{
+    std::optional<bool> plugged;
+    const QDir supplies(m_root + "sys/class/power_supply");
+    for (const QString &name : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString p = supplies.filePath(name), type = readText(p + "/type");
+        if (type != "Mains" && type != "USB")
+            continue;
+        if (const auto online = readInt(p + "/online"))
+            plugged = plugged.value_or(false) || *online == 1;
+    }
+    return plugged;
+}
+
 Snapshot Telemetry::read()
 {
     Snapshot s;
+    s.plugged = plugged();
 
     // hwmon numbers change between boots, so sensors are matched by name.
     for (const QString &h : subdirs(m_root + "sys/class/hwmon")) {
@@ -85,10 +100,6 @@ Snapshot Telemetry::read()
 
     for (const QString &p : subdirs(m_root + "sys/class/power_supply")) {
         const QString type = readText(p + "/type");
-        if (type == "Mains" || type == "USB") {
-            if (const auto online = readInt(p + "/online"))
-                s.plugged = s.plugged.value_or(false) || *online == 1;
-        }
         if (type != "Battery" || s.batteryPercent)
             continue;
         s.batteryPercent = readInt(p + "/capacity");

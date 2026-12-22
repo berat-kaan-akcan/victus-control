@@ -1,8 +1,7 @@
 [Unit]
-Description=Victus Kontrol memory watch
+Description=Victus Kontrol memory and game watch
 PartOf=graphical-session.target
 After=graphical-session.target
-ConditionPathExists=/proc/pressure/memory
 
 [Service]
 ExecStart=/usr/lib/victus-kontrol/victus-memory
