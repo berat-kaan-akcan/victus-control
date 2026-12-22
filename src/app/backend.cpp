@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "memorylimits.h"
 #include "sourcemodes.h"
 
 #include <QDBusConnection>
@@ -14,17 +15,25 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QSysInfo>
+#include <QThreadPool>
 #include <unistd.h>
 
 namespace {
 
 constexpr int kSampleMs = 2000;
 constexpr int kHistory = 60;
+constexpr int kSmallAppMb = 20; // not worth a row
 const QString kService = QStringLiteral("org.victuskontrol.Daemon");
 
 QDBusMessage daemonCall(const QString &method)
 {
     return QDBusMessage::createMethodCall(kService, "/org/victuskontrol/Daemon", "org.victuskontrol.Daemon1", method);
+}
+
+QDBusMessage systemdCall(const QString &method)
+{
+    return QDBusMessage::createMethodCall("org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+                                          "org.freedesktop.systemd1.Manager", method);
 }
 
 template<typename T>
@@ -75,6 +84,12 @@ Backend::Backend(QObject *parent)
     m_sendTimer.setSingleShot(true);
     m_sendTimer.setInterval(200);
     connect(&m_sendTimer, &QTimer::timeout, this, &Backend::sendSettings);
+    // Stepping through values must not make systemd reload each time.
+    m_limitTimer.setSingleShot(true);
+    m_limitTimer.setInterval(600);
+    connect(&m_limitTimer, &QTimer::timeout, this, &Backend::applyMemoryLimits);
+    m_unitDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/systemd/user";
+    switchMemoryWatch();
     readVersions();
     setActive(true);
 }
@@ -140,18 +155,71 @@ void Backend::sample()
         m_now["memUsed"] = mem->totalMb - mem->availableMb;
         m_now["swapUsed"] = mem->swapUsedMb;
     }
-    m_apps.clear();
-    for (const AppMemory &a : readApps("/", getuid())) {
-        if (m_apps.size() == 12)
-            break;
-        m_apps.append(QVariantMap{{"name", a.name}, {"ram", a.ramMb}, {"swap", a.swapMb}});
-    }
+    readMemory();
 
     refreshService();
     readModes(); // System Settings can change these too
     remember(m_cpuHistory, s.cpuTemp);
     remember(m_gpuHistory, m_gpu.temp);
     Q_EMIT sampled();
+}
+
+void Backend::readMemory()
+{
+    QList<MemoryLimit> limits = readMemoryLimits(m_unitDir);
+    m_apps.clear();
+    m_units.clear();
+    const auto add = [&](const QString &name, qint64 ram, qint64 swap, int limit, bool running) {
+        m_apps.append(QVariantMap{{"name", name}, {"ram", ram}, {"swap", swap}, {"limit", limit}, {"running", running}});
+    };
+    for (const AppMemory &a : readApps("/", getuid())) {
+        const auto limit = std::find_if(limits.begin(), limits.end(), [&](auto &l) { return l.name == a.name; });
+        if (limit == limits.end() && (m_apps.size() >= 12 || a.ramMb + a.swapMb < kSmallAppMb))
+            continue;
+        m_units.insert(a.name, a.units());
+        add(a.name, a.ramMb, a.swapMb, limit == limits.end() ? 0 : limit->mb, true);
+        if (limit != limits.end())
+            limits.erase(limit);
+    }
+    for (const MemoryLimit &l : std::as_const(limits)) // not running, but the limit waits for it
+        add(l.name, 0, 0, l.mb, false);
+}
+
+void Backend::setMemoryLimit(const QString &app, int mb)
+{
+    const QString problem = writeMemoryLimit(m_unitDir, app, m_units.value(app), mb);
+    setError(problem.isEmpty() ? QString() : tr("Bellek sınırı kaydedilemedi: %1").arg(problem));
+    m_limitTimer.start();
+    readMemory();
+    Q_EMIT sampled();
+}
+
+void Backend::applyMemoryLimits()
+{
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(systemdCall("Reload")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<> reply = *w;
+        w->deleteLater();
+        if (reply.isError()) {
+            setError(tr("Bellek sınırı uygulanamadı: %1").arg(reply.error().message()));
+            return;
+        }
+        // Compress what is above the limit now, or the application would stall while it does so itself.
+        QThreadPool::globalInstance()->start([limits = readMemoryLimits(m_unitDir)] {
+            for (const AppMemory &a : readApps("/", getuid()))
+                for (const MemoryLimit &l : limits)
+                    if (l.name == a.name)
+                        compressToLimit(a, l.mb);
+        });
+    });
+}
+
+// The watch is a small process of its own, so it works while this window is closed.
+void Backend::switchMemoryWatch()
+{
+    QDBusMessage call = systemdCall(m_settings.memoryPressureAction == "nothing" ? "StopUnit" : "StartUnit");
+    call << "victus-memory.service" << "replace";
+    QDBusConnection::sessionBus().asyncCall(call);
 }
 
 void Backend::readVersions()
@@ -243,10 +311,13 @@ void Backend::setCurvePoint(int fan, int index, int percent)
 
 void Backend::store(const Settings &s)
 {
+    const QString watched = m_settings.memoryPressureAction;
     m_settings = sanitized(s);
     m_saveError = saveSettings(m_settingsPath, m_settings)
         ? QString() : tr("Ayarlar kaydedilemedi: %1").arg(m_settingsPath);
     Q_EMIT settingsChanged();
+    if (m_settings.memoryPressureAction != watched)
+        switchMemoryWatch();
     if (m_serviceRunning)
         m_sendTimer.start();
 }

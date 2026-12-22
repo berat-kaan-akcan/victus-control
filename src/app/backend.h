@@ -56,6 +56,8 @@ public:
 
     QVariantMap sourceModes() const { return m_sourceModes; }
 
+    // 0 removes the limit.
+    Q_INVOKABLE void setMemoryLimit(const QString &app, int mb);
     Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
     Q_INVOKABLE void setSlowScreenOnBattery(bool on);
     Q_INVOKABLE void setPowerProfile(const QString &profile);
@@ -79,16 +81,20 @@ private:
     void sendSettings();
     void refreshService();
     void readModes();
+    void readMemory();
+    void applyMemoryLimits();
+    void switchMemoryWatch();
     void finishModeChange(const QString &problem);
     void setError(const QString &e);
 
     Telemetry m_telemetry;
     Settings m_settings;
     QString m_settingsPath, m_saveError;
-    QTimer m_timer, m_sendTimer;
+    QTimer m_timer, m_sendTimer, m_limitTimer;
     bool m_serviceRunning = false;
     QVariantMap m_service;
-    QString m_error, m_powerdevilrc;
+    QString m_error, m_powerdevilrc, m_unitDir;
+    QHash<QString, QStringList> m_units; // of the running applications
     QVariantMap m_sourceModes;
     QProcess m_smi;
     QElapsedTimer m_sinceGpuPoll;

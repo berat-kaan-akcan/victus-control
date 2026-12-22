@@ -151,8 +151,24 @@ int main(int argc, char **argv)
                 return 5;
         }
     }
-    if (!backend->error().isEmpty()) {
-        fprintf(stderr, "error: %s\n", qPrintable(backend->error()));
+    const auto limitOf = [&] { return backend->apps().value(0).toMap()["limit"].toInt(); };
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("MemoryPage")));
+    QTest::qWait(300);
+    const QString error = backend->error(); // limits need systemd, which the private bus does not have
+    for (const bool limited : {true, false}) {
+        QQuickItem *button = findItem(window->contentItem(), "limit-" + backend->apps().value(0).toMap()["name"].toString());
+        if (!button)
+            return 9;
+        QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene({button->width() / 2, 17}).toPoint());
+        fprintf(stderr, "limit: %d MB\n", limitOf());
+        if ((limitOf() > 0) != limited)
+            return 9;
+        QTest::qWait(150);
+        if (limited)
+            window->grabWindow().save(out.filePath("MemoryPage-limit.png"));
+    }
+    if (!error.isEmpty()) {
+        fprintf(stderr, "error: %s\n", qPrintable(error));
         return 6;
     }
     fprintf(stderr, "QML warnings: %d\n", warnings);

@@ -5,6 +5,7 @@ import VictusKontrol
 PageFrame {
     id: root
     readonly property var now: Backend.now
+    readonly property int maxLimit: Math.max(512, Math.floor((now.memTotal ?? 16384) / 512) * 512)
     readonly property real largest: Backend.apps.length > 0 ? Math.max(1, Backend.apps[0].ram + Backend.apps[0].swap) : 1
     title: "Bellek"
 
@@ -39,24 +40,57 @@ PageFrame {
         }
         Txt { visible: Backend.apps.length === 0; text: "Uygulama bilgisi okunamadı."; color: Theme.muted }
         Repeater {
-            model: Backend.apps
+            model: Backend.apps.length // not the list itself, or every reading would replace the buttons
             ColumnLayout {
                 id: row
-                required property var modelData
+                required property int index
+                readonly property var modelData: Backend.apps[index] ?? { name: "", ram: 0, swap: 0, limit: 0 }
+                readonly property bool running: modelData.running === true
                 Layout.fillWidth: true
                 spacing: 6
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: 16
-                    Txt { Layout.fillWidth: true; text: row.modelData.name }
-                    Txt {
-                        text: Theme.size(row.modelData.ram) + " RAM, " + Theme.size(row.modelData.swap) + " takas"
-                        size: Theme.small
-                        color: Theme.muted
+                    columns: row.width < 420 && row.modelData.limit > 0 ? 1 : 2
+                    columnSpacing: 16
+                    rowSpacing: 6
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Txt { Layout.fillWidth: true; text: row.modelData.name }
+                        Txt {
+                            Layout.fillWidth: true
+                            text: row.running ? Theme.size(row.modelData.ram) + " RAM, " + Theme.size(row.modelData.swap) + " takas"
+                                : "Açık değil, sınır açılınca uygulanır"
+                            size: Theme.small
+                            color: Theme.muted
+                        }
+                    }
+                    RowLayout {
+                        spacing: 16
+                        Stepper {
+                            visible: row.modelData.limit > 0
+                            label: row.modelData.name + " RAM sınırı"
+                            value: row.modelData.limit
+                            from: 512
+                            to: root.maxLimit
+                            step: 512
+                            format: v => Theme.gigabytes(v)
+                            onPicked: v => Backend.setMemoryLimit(row.modelData.name, v)
+                        }
+                        TextButton {
+                            objectName: "limit-" + row.modelData.name
+                            visible: row.modelData.limit > 0 || row.modelData.ram + row.modelData.swap >= 200
+                            text: row.modelData.limit > 0 ? "Kaldır" : "Sınırla"
+                            Accessible.name: row.modelData.name + ", RAM sınırını " + (row.modelData.limit > 0 ? "kaldır" : "koy")
+                            // Starts at today's use, so nothing slows down before a lower value is chosen.
+                            onClicked: Backend.setMemoryLimit(row.modelData.name,
+                                row.modelData.limit > 0 ? 0 : Math.min(root.maxLimit, Math.max(1, Math.ceil(row.modelData.ram / 512)) * 512))
+                        }
                     }
                 }
                 Item {
                     id: bar
+                    visible: row.running
                     Layout.fillWidth: true
                     implicitHeight: 8
                     Rectangle {
@@ -77,5 +111,8 @@ PageFrame {
             }
         }
     }
-    Notice { text: "Uygulama kapatma ve sınır koyma henüz eklenmedi." }
+    Notice {
+        visible: Backend.apps.some(a => a.limit > 0)
+        text: "Sınırı aşan uygulama kapanmaz, fazlası sıkıştırılır. Sınır kullandığından çok düşükse uygulama yavaşlar. Bu pencere kapalıyken de geçerlidir."
+    }
 }

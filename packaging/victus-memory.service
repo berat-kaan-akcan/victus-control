@@ -1,0 +1,13 @@
+[Unit]
+Description=Victus Kontrol memory watch
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/proc/pressure/memory
+
+[Service]
+ExecStart=/usr/lib/victus-kontrol/victus-memory
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

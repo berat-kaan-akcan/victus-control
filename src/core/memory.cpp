@@ -76,11 +76,23 @@ QString appNameFromUnit(const QString &unit)
     return n;
 }
 
+QStringList AppMemory::units() const
+{
+    QStringList out;
+    for (const QString &dir : dirs)
+        out += dir.section('/', -1);
+    return out;
+}
+
 QList<AppMemory> readApps(const QString &root, uint uid)
 {
     const QString base = QStringLiteral("%1/sys/fs/cgroup/user.slice/user-%2.slice/user@%2.service/app.slice")
                              .arg(root).arg(uid);
-    QHash<QString, std::pair<qint64, qint64>> bytes;
+    struct Use {
+        qint64 ram = 0, swap = 0;
+        QStringList dirs;
+    };
+    QHash<QString, Use> bytes;
     QDirIterator it(base, {"*.scope", "*.service"}, QDir::Dirs | QDir::NoDotAndDotDot,
                     QDirIterator::Subdirectories);
     while (it.hasNext()) {
@@ -93,12 +105,13 @@ QList<AppMemory> readApps(const QString &root, uint uid)
         if (!ram)
             continue; // the application closed while we were scanning
         auto &b = bytes[desktopName(root, appNameFromUnit(it.fileName()))];
-        b.first += *ram;
-        b.second += readBytes(dir + "/memory.swap.current").value_or(0);
+        b.dirs += dir;
+        b.ram += *ram;
+        b.swap += readBytes(dir + "/memory.swap.current").value_or(0);
     }
     QList<AppMemory> out;
     for (auto i = bytes.cbegin(); i != bytes.cend(); ++i)
-        out.append({i.key(), i->first / (1 << 20), i->second / (1 << 20)});
+        out.append({i.key(), i->ram / (1 << 20), i->swap / (1 << 20), i->dirs});
     std::sort(out.begin(), out.end(), [](const AppMemory &a, const AppMemory &b) {
         const qint64 ta = a.ramMb + a.swapMb, tb = b.ramMb + b.swapMb;
         return ta != tb ? ta > tb : a.name < b.name;

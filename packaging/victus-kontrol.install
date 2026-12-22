@@ -1,11 +1,16 @@
 post_install() {
   systemctl daemon-reload
   systemctl enable --now victusd.service
+  systemctl --global enable victus-memory.service
 }
 post_upgrade() {
   systemctl daemon-reload
   systemctl restart victusd.service
+  if [ "$(vercmp "$2" 0.5.0)" -lt 0 ]; then
+    systemctl --global enable victus-memory.service
+  fi
 }
 pre_remove() {
   systemctl disable --now victusd.service
+  systemctl --global disable victus-memory.service
 }

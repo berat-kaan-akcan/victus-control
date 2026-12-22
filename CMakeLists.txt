@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(victus-kontrol VERSION 0.4.0 LANGUAGES CXX)
+project(victus-kontrol VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +15,7 @@ add_compile_options(-Wall -Wextra)
 add_library(victuscore STATIC
   src/core/telemetry.h src/core/telemetry.cpp
   src/core/memory.h src/core/memory.cpp
+  src/core/memorylimits.h src/core/memorylimits.cpp
   src/core/settings.h src/core/settings.cpp
   src/core/fancontrol.h src/core/fancontrol.cpp src/core/sysfs.h
   src/core/charge.h src/core/charge.cpp
@@ -28,19 +29,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/app/main.cpp)
 endif()
 
 add_subdirectory(src/daemon)
+add_subdirectory(src/agent)
 
 install(FILES packaging/victusd.service DESTINATION lib/systemd/system)
 install(FILES packaging/org.victuskontrol.Daemon.conf DESTINATION share/dbus-1/system.d)
 install(FILES packaging/org.victuskontrol.policy DESTINATION share/polkit-1/actions)
 install(FILES packaging/victus-kontrol.desktop DESTINATION share/applications)
-install(TARGETS victusd DESTINATION lib/victus-kontrol)
+install(FILES packaging/victus-memory.service DESTINATION lib/systemd/user)
+install(TARGETS victusd victus-memory DESTINATION lib/victus-kontrol)
 
 include(CTest)
 if(NOT BUILD_TESTING)
   return()
 endif()
 add_test(NAME daemon COMMAND dbus-run-session -- ${CMAKE_SOURCE_DIR}/tests/test_daemon.sh $<TARGET_FILE:victusd>)
-foreach(name telemetry memory settings fancontrol sourcemodes charge keyboard)
+add_test(NAME memory_watch COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- ${CMAKE_SOURCE_DIR}/tests/test_memory_watch.sh $<TARGET_FILE:victus-memory>)
+foreach(name telemetry memory settings fancontrol sourcemodes charge keyboard memorylimits)
   add_executable(test_${name} tests/test_${name}.cpp tests/fixture.h)
   target_link_libraries(test_${name} PRIVATE victuscore Qt6::Test)
   add_test(NAME ${name} COMMAND test_${name})

@@ -1,7 +1,7 @@
 pkgbase=victus-kontrol
 pkgname=(victus-kontrol victus-kontrol-dkms)
-pkgver=0.4.0
-pkgrel=2
+pkgver=0.5.0
+pkgrel=1
 arch=(x86_64)
 license=(GPL-2.0-or-later)
 makedepends=(cmake qt6-base qt6-declarative qt6-svg systemd-libs)

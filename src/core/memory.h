@@ -1,6 +1,7 @@
 #pragma once
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <optional>
 
 struct MemInfo {
@@ -10,6 +11,8 @@ struct MemInfo {
 struct AppMemory {
     QString name;
     qint64 ramMb = 0, swapMb = 0;
+    QStringList dirs; // control groups, one per systemd unit
+    QStringList units() const;
 };
 
 std::optional<MemInfo> readMemInfo(const QString &root);

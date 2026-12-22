@@ -24,9 +24,10 @@ QtObject {
 
     function dash(value, unit) { return value === undefined ? "–" : Math.round(value) + (unit ?? ""); }
     function percent(value) { return value === undefined ? "–" : "%" + Math.round(value); }
+    function gigabytes(mb) { return (mb / 1024).toLocaleString(Qt.locale("tr_TR"), "f", 1) + " GB"; }
     function size(mb) {
         if (mb === undefined)
             return "–";
-        return mb >= 1024 ? (mb / 1024).toLocaleString(Qt.locale("tr_TR"), "f", 1) + " GB" : mb + " MB";
+        return mb >= 1024 ? gigabytes(mb) : mb + " MB";
     }
 }

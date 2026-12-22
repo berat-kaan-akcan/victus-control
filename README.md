@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.4.0).
+Geliştirme aşamasında (0.5.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -14,11 +14,11 @@ Geliştirme aşamasında (0.4.0).
 | --- | --- |
 | Sıcaklık, fan devri, bellek, pil ve ekran kartı ölçümleri | Çalışıyor |
 | Sessiz, Dengeli, Performans modları | Çalışıyor |
-| Şarjda ve pilde ayrı mod, pilde 60 Hz ekran (KDE Plasma) | Hazır, fiş çekilerek henüz denenmedi |
+| Şarjda ve pilde ayrı mod, pilde 60 Hz ekran (KDE Plasma) | Çalışıyor |
 | Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Çalışıyor, ölçülen devir seçilenden yaklaşık 100 sapabilir |
-| Klavye ışığı: açma, parlaklık, renk | Sürücü çalışıyor, renkler henüz doğrulanmadı |
-| Pil şarj sınırı | BIOS komutu kabul ediyor, şarjın durduğu henüz ölçülmedi |
-| Bellek sıkışınca uygulama sınırlama | Yapılacak |
+| Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
+| Pil şarj sınırı | Çalışıyor |
+| Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
 | Sürücü ve güncelleme denetimi | Yapılacak |
 
 Anakart modelini öğrenmek için:
@@ -47,6 +47,12 @@ Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir
 
 BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabilir. Sınırı bu yüzden servis tutar: bilgisayar kapalıyken çalışmaz, servis durunca pil yeniden normal şarj olur.
 
+## RAM sınırı
+
+Bellek sayfasında bir uygulamaya sınır koyunca `~/.config/systemd/user` altına küçük bir ayar dosyası yazılır (`MemoryHigh`). Uygulama kapanmaz, sınırı aşan belleği sıkıştırılır. Sınır pencere kapalıyken ve uygulama yeniden açıldığında da geçerlidir. Uygulamanın birden çok penceresi ayrı süreç grubundaysa sınır her birine ayrı uygulanır.
+
+`victus-memory`, RAM sıkışınca haber veren küçük bir kullanıcı servisidir. Ayarlardan "Hiçbir şey" seçilirse çalışmaz.
+
 ## Fan güvenliği
 
 - İşlemci 95 °C'ye veya ekran kartı 87 °C'ye ulaşırsa fanlar her modda tam hıza çıkar. Sınırlar ayarlardan düşürülebilir.
@@ -67,7 +73,7 @@ Arayüz görüntüleri taklit donanımla alınır:
 
 ```sh
 cmake --build build --target render_pages
-dbus-run-session -- tests/render.sh build/src/daemon/victusd build/src/app/render_pages /tmp
+dbus-run-session --config-file=tests/bus.conf -- tests/render.sh build/src/daemon/victusd build/src/app/render_pages /tmp
 ```
 
 Tasarım notları [docs](docs) klasöründe.
