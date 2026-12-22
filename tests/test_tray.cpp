@@ -58,7 +58,9 @@ private slots:
         QVERIFY2(t.toolTip().contains("\nPil %60, yaklaşık 3 sa kaldı\n"), qPrintable(t.toolTip()));
         m_root.write(battery + "status", "Charging");
         t.refresh();
-        QVERIFY2(t.toolTip().contains("\nPil %60, yaklaşık 1 sa sonra %80\n"), qPrintable(t.toolTip()));
+        QVERIFY2(t.toolTip().contains("\nPil %60\n"), qPrintable(t.toolTip())); // the reading has to settle first
+        Tray later(m_root.path());
+        QVERIFY2(later.toolTip().contains("\nPil %60, yaklaşık 1 sa sonra %80\n"), qPrintable(later.toolTip()));
         m_root.write(battery + "status", "Not charging");
         t.refresh();
         QVERIFY2(t.toolTip().contains("\nPil %60\n"), qPrintable(t.toolTip()));

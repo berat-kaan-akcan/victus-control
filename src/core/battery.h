@@ -21,17 +21,18 @@ QList<HistoryPoint> cropped(QList<HistoryPoint> points, qint64 from, qint64 to);
 // What the computer used on battery in that time. Empty when it ran on battery for less than `minSeconds`.
 std::optional<double> averageWatts(QList<HistoryPoint> points, qint64 from, qint64 to, int minSeconds);
 
-// The momentary power jumps with every click, so remaining times are worked out from a moving average.
+// The momentary power jumps with every click, so remaining times are worked out from a moving average. Until
+// there are two minutes of readings all of them count the same, or the very first one would decide everything.
 class SmoothWatts {
 public:
     void add(double watts, double seconds); // since the last reading
-    void start(double watts) { m_value = watts; }
+    void start(double watts); // a guess that counts as much as one minute of readings
     std::optional<double> value() const { return m_value; }
     double seconds() const { return m_seconds; } // measured so far
 
 private:
     std::optional<double> m_value;
-    double m_seconds = 0;
+    double m_seconds = 0, m_weight = 0;
 };
 
 // Empty when the answer would be meaningless: no power flowing, nothing left, or longer than four days.
@@ -53,6 +54,7 @@ public:
 private:
     Snapshot m_last;
     SmoothWatts m_watts;
+    double m_settle = 0; // seconds until the battery reports the right power after the charger came or went
 };
 
 struct HealthEntry {

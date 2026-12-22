@@ -174,6 +174,8 @@ void Backend::sample()
     const Snapshot s = m_last = m_telemetry.read();
     m_battery.read(s, m_sinceSample.isValid() ? m_sinceSample.elapsed() / 1000.0 : 0);
     m_sinceSample.start();
+    if (!m_battery.watts())
+        m_battery.expect(m_typicalWatts); // just unplugged
     if (s.gpuAsleep) {
         m_gpu = GpuReading();
         m_sinceGpuPoll.invalidate(); // measure right away once something wakes it
@@ -281,7 +283,8 @@ void Backend::readBatteryHistory()
     askUPower("rate", [this](const QList<HistoryPoint> &points) {
         const qint64 now = QDateTime::currentSecsSinceEpoch();
         m_typicalWatts = averageWatts(points, now - 7 * kDay, now, 600);
-        m_battery.expect(averageWatts(points, now - 600, now, 60));
+        const auto lately = averageWatts(points, now - 600, now, 180);
+        m_battery.expect(lately ? lately : m_typicalWatts);
         describeBattery();
         Q_EMIT sampled();
     });

@@ -36,7 +36,8 @@ PageFrame {
             objectName: "timeLeft"
             title: root.discharging ? "Kalan süre" : root.charging ? "Sınıra kadar" : "Fişten çekersen"
             value: (root.discharging || root.charging ? root.now.batteryTime : root.now.batteryTypicalTime) ?? "–"
-            detail: root.discharging ? "Son dakikaların tüketimiyle"
+            detail: (root.discharging || root.charging) && root.now.batteryTime === undefined ? "Hesaplanıyor"
+                : root.discharging ? "Son dakikaların tüketimiyle"
                 : root.charging ? "%" + (Backend.settings.chargeLimitEnabled ? Backend.settings.chargeStop : 100) + " olunca şarj durur"
                 : root.now.batteryTypicalTime ? "Ortalama tüketiminle" : "Pilde kullandıkça hesaplanır"
         }

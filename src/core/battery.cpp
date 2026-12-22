@@ -6,6 +6,7 @@
 
 namespace {
 constexpr double kSmoothSeconds = 120;
+constexpr double kSettleSeconds = 45; // measured on a WK04070XL: it starts anywhere and creeps to the real power
 constexpr int kLongestStep = 120; // UPower writes every 30 seconds; a longer gap means the computer slept
 constexpr int kRest = 1200, kStep = 180; // seconds
 constexpr double kSmallStep = 2; // percent; more than that in one step means the computer was off
@@ -66,8 +67,16 @@ void SmoothWatts::add(double watts, double seconds)
 {
     if (watts < kNoPower)
         return; // the battery has not noticed the change of source yet
-    m_value = m_value ? *m_value + (watts - *m_value) * (1 - std::exp(-seconds / kSmoothSeconds)) : watts;
     m_seconds += seconds;
+    m_weight += seconds;
+    const double share = m_weight > 0 ? std::max(1 - std::exp(-seconds / kSmoothSeconds), seconds / m_weight) : 1;
+    m_value = m_value ? *m_value + (watts - *m_value) * share : watts;
+}
+
+void SmoothWatts::start(double watts)
+{
+    m_value = watts;
+    m_weight = 60;
 }
 
 std::optional<int> minutesFor(double wattHours, std::optional<double> watts)
@@ -88,9 +97,16 @@ QString durationText(int minutes)
 
 void BatteryClock::read(const Snapshot &s, double seconds)
 {
-    if (s.batteryStatus != m_last.batteryStatus)
+    const bool changed = s.batteryStatus != m_last.batteryStatus;
+    if (changed) {
         m_watts = {};
+        m_settle = m_last.batteryStatus.isEmpty() ? 0 : kSettleSeconds;
+    }
     m_last = s;
+    if (m_settle > 0) {
+        m_settle -= changed ? 0 : seconds;
+        return;
+    }
     if (s.batteryWatts && (discharging() || charging()))
         m_watts.add(*s.batteryWatts, seconds);
 }

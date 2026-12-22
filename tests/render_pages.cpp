@@ -218,11 +218,12 @@ int main(int argc, char **argv)
                 QTest::qWait(600);
                 shoot(picture);
                 fprintf(stderr, "battery %s: %s\n", status.constData(), qPrintable(left()));
-                return ok && left() == expected;
+                const QString title = findItem(window->contentItem(), "timeLeft")->property("title").toString();
+                return ok && left() == expected && title == (status == "Charging" ? "Sınıra kadar" : status == "Discharging" ? "Kalan süre" : "Fişten çekersen");
             };
             if (!see("Not charging", "0", "4 sa 5 dk", "BatteryPage-plugged") || points("healthChart") < 50 || points("chargeChart") < 3
                 || !click("choice-week") || points("chargeChart") < 100
-                || !see("Discharging", "14000000", "3 sa 30 dk", "BatteryPage-battery"))
+                || !see("Discharging", "12000000", "4 sa 5 dk", "BatteryPage-battery"))
                 return 18;
             write(battery + "energy_now", "30000000");
             if (!see("Charging", "60000000", "12 dk", "BatteryPage-charging"))
@@ -236,6 +237,7 @@ int main(int argc, char **argv)
             QTest::qWait(200);
         }
         if (QByteArray(page) == "KeyboardPage") {
+            backend->setRoot(qEnvironmentVariable("VICTUS_TEST_ROOT")); // plugged in: effects rest on battery
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)
                 return 8;
@@ -263,6 +265,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "cycle: %s -> %s\n", qPrintable(before.toString()), qPrintable(preview->property("light").toString()));
             if (preview->property("light") == before)
                 return 14; // the drawing stands still
+            backend->setRoot("/");
         }
         if (QByteArray(page) == "FansPage") {
             if (!dragWorks(window, backend))

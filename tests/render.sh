@@ -18,6 +18,7 @@ fake systemd-run 'printf "%s|" "$@" >>$CALLS; echo >>$CALLS'
 export HOME=$R/home; mkdir $HOME # settings of an earlier or parallel run must not leak in
 W=$R/sys/class/powercap/intel-rapl-mmio:0; mkdir -p $W; echo package-0 >$W/name; echo 115000000 | tee $W/constraint_{0,1}_power_limit_uw >/dev/null
 fake limit-smi 'echo "nvidia-smi $*" >>$CALLS'
+A=$R/sys/class/power_supply/ACAD; mkdir -p $A; echo Mains >$A/type; echo 1 >$A/online
 for i in $(seq 200 -4 4); do echo "$(date -d "$i days ago" +%F) $((5400 + i / 2 + i % 3)) 7007"; done | sed -E "s/ ([0-9]{2})([0-9]{2})/ \1.\2/g" >$R/battery-health
 export VICTUS_TEST_ROOT=$R
 $D --session --root $R --state $R/state.json --nvidia-smi $R/bin/limit-smi & PID=$!

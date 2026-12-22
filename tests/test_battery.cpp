@@ -1,5 +1,6 @@
 #include "battery.h"
 #include "fixture.h"
+#include <cmath>
 
 using P = HistoryPoint;
 
@@ -39,8 +40,11 @@ private slots:
         QVERIFY(!w.value());
         w.add(0, 2);
         QVERIFY(!w.value());
-        w.add(10, 2);
+        w.add(90, 0);
+        w.add(10, 2); // the first reading must not outweigh the others
         QCOMPARE(w.value(), std::optional(10.0));
+        for (int i = 0; i < 60; ++i)
+            w.add(10, 2);
         w.add(60, 2); // opening a program
         QVERIFY(*w.value() < 11);
         for (int i = 0; i < 300; ++i)
@@ -77,12 +81,49 @@ private slots:
         s.batteryWh = 30;
         s.batteryWatts = 20;
         c.read(s, 2);
+        QVERIFY(!c.minutes(80)); // not yet: the reading still has to settle
+        for (int i = 0; i < 24; ++i)
+            c.read(s, 2);
         QCOMPARE(c.minutes(80), std::optional(30));
         QCOMPARE(c.minutes(100), std::optional(60));
         QVERIFY(!c.minutes(50));
         s.batteryStatus = "Not charging";
         c.read(s, 2);
         QVERIFY(!c.minutes(80) && !c.watts());
+    }
+    void unpluggingDoesNotMislead_data() {
+        QTest::addColumn<double>("first");
+        QTest::addColumn<int>("step");
+        QTest::newRow("window, starts low") << 0.0 << 2;
+        QTest::newRow("window, starts high") << 32.0 << 2;
+        QTest::newRow("icon, starts low") << 0.0 << 15;
+        QTest::newRow("icon, starts high") << 32.0 << 15;
+    }
+    // As measured: the reading creeps from anywhere to the real 14 W.
+    void unpluggingDoesNotMislead() {
+        QFETCH(double, first);
+        QFETCH(int, step);
+        Snapshot s;
+        s.batteryStatus = "Not charging";
+        s.batteryWh = 49;
+        BatteryClock c;
+        c.read(s, step);
+        s.batteryStatus = "Discharging"; // 14 W: 210 minutes
+        for (int t = 0; t < 300; t += step) {
+            s.batteryWatts = 14 + (first - 14) * std::exp(-t / 25.0);
+            c.read(s, step);
+            if (const auto m = c.minutes(80))
+                QVERIFY2(qAbs(*m - 210) < 45, qPrintable(QString("%1 min after %2 s").arg(*m).arg(t)));
+            else
+                QVERIFY(t < 75);
+        }
+        QVERIFY(qAbs(*c.minutes(80) - 210) < 12);
+        s.batteryStatus = "Not charging";
+        c.read(s, step);
+        s.batteryStatus = "Discharging";
+        c.read(s, step);
+        c.expect(12.4); // the usual use bridges the first seconds
+        QCOMPARE(c.minutes(80), std::optional(237));
     }
     void recordsHealthOnceADay() {
         FakeRoot r;
