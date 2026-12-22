@@ -80,7 +80,7 @@ Segmented {
                 }
                 SettingRow {
                     title: "\"RAM temizle\" düğmesini göster"
-                    detail: "Uygulamaları bir süre yavaşlatır. Düğme henüz eklenmedi"
+                    detail: "Bellek sayfasında durur, disk önbelleğini boşaltır"
                     Toggle { checked: root.s.showDropCaches; Accessible.name: "RAM temizle düğmesini göster"; onClicked: Backend.set("showDropCaches", checked) }
                 }
             }

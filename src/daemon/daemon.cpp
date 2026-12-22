@@ -1,4 +1,5 @@
 #include "daemon.h"
+#include "sysfs.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -221,6 +222,14 @@ QString Daemon::SetGameFans(const QString &mode)
     }
     tick();
     return m_error;
+}
+
+QString Daemon::DropCaches()
+{
+    if (!callerMayChange())
+        return QStringLiteral("not authorized");
+    return spit(m_options.root + "/proc/sys/vm/drop_caches", "3") ? QString()
+                                                                 : QStringLiteral("could not empty the disk cache");
 }
 
 QString Daemon::Status()

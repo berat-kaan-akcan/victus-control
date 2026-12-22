@@ -8,13 +8,15 @@ class TestMemory : public QObject {
 private slots:
     void parsesMemInfo() {
         FakeRoot r;
-        r.write("proc/meminfo", "MemTotal:       16048576 kB\nMemFree: 1 kB\nMemAvailable:    3774874 kB\n"
+        r.write("proc/meminfo", "MemTotal:       16048576 kB\nMemFree: 2048000 kB\nBuffers: 1024 kB\nCached: 3072000 kB\nShmem: 1024000 kB\nSReclaimable: 102400 kB\nMemAvailable:    3774874 kB\n"
                                 "SwapTotal:      24432640 kB\nSwapFree:       14785536 kB\n");
         const auto m = readMemInfo(r.path());
         QVERIFY(m);
         QCOMPARE(m->totalMb, 15672);
         QCOMPARE(m->availableMb, 3686);
         QCOMPARE(m->swapUsedMb, 9421);
+        QCOMPARE(m->freeMb, 2000);
+        QCOMPARE(m->cacheMb, 2101); // without shared memory
     }
     void missingMemInfo() {
         FakeRoot r;

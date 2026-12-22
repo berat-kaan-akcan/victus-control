@@ -106,7 +106,7 @@ Kullanıcının kararı: bu davranışlar sabit olmayacak, uygulamadan seçilece
 | İşlemci tam hız eşiği | 80 ile 95 °C arası | 95 °C |
 | Ekran kartı tam hız eşiği | 70 ile 87 °C arası | 87 °C |
 | Bellek sıkışınca | Bildir / seçtiğim uygulamaları sınırla / hiçbir şey yapma | Bildir |
-| "RAM temizle" düğmesi | Göster / gizle | Gizle |
+| "RAM temizle" düğmesi | Göster / gizle | Göster |
 | Güncelleme biçimi | Tam sistem (önerilen) / yalnızca seçilen paketler (uyarıyla) | Tam sistem |
 
 Fan koruması tümüyle kapatılamaz, yalnızca eşiği ve davranışı seçilir. Üst sınırlar (95 °C ve 87 °C) donanımı korumak içindir.

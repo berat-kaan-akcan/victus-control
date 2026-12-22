@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.11.0).
+Geliştirme aşamasında (0.12.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -22,6 +22,7 @@ Geliştirme aşamasında (0.11.0).
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
+| "RAM temizle" düğmesi (disk önbelleğini boşaltır, ayarlardan gizlenebilir) | Çalışıyor |
 | Sürücü sürümleri, güncelleme denetimi, güncellemeyi terminalde başlatma | Çalışıyor |
 
 Anakart modelini öğrenmek için:

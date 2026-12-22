@@ -28,7 +28,7 @@ struct Settings {
     int cpuMaxTemp = 95;
     int gpuMaxTemp = 87;
     QString memoryPressureAction = QStringLiteral("notify"); // notify | limit | nothing
-    bool showDropCaches = false;
+    bool showDropCaches = true;
     QString updateMode = QStringLiteral("full");             // full | selected
     bool trayIcon = true;
     QString trayShows = QStringLiteral("temp");              // temp | logo

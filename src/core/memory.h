@@ -5,7 +5,8 @@
 #include <optional>
 
 struct MemInfo {
-    qint64 totalMb = 0, availableMb = 0, swapUsedMb = 0;
+    qint64 totalMb = 0, availableMb = 0, swapUsedMb = 0, freeMb = 0;
+    qint64 cacheMb = 0; // disk cache the kernel could give up
 };
 
 struct AppMemory {

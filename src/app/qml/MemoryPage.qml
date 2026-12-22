@@ -32,6 +32,23 @@ PageFrame {
         Fact { title: "Takas"; value: Theme.size(root.now.swapUsed); detail: "RAM'e sığmayıp sıkıştırılan veya diske taşınan" }
     }
     Panel {
+        id: clean
+        visible: Backend.settings.showDropCaches
+        SettingRow {
+            readonly property var done: Backend.cleaning
+            title: Theme.size(root.now.memFree) + " boş, " + Theme.size(root.now.memCache) + " disk önbelleği"
+            detail: done.after === undefined ? "Önbellek, uygulamalar RAM isteyince kendiliğinden boşalır. Temizlersen programlar bir süre yavaş açılır"
+                : done.after > done.before ? Theme.size(done.after - done.before) + " boşaldı: boş RAM " + Theme.size(done.before) + " idi, " + Theme.size(done.after) + " oldu"
+                : "Boşaltılacak önbellek kalmamış"
+            TextButton {
+                objectName: "cleanRam"
+                text: Backend.cleaning.busy ? "Temizleniyor" : "RAM temizle"
+                enabled: Backend.serviceRunning && !Backend.cleaning.busy
+                onClicked: Backend.dropCaches()
+            }
+        }
+    }
+    Panel {
         RowLayout {
             id: head
             Layout.fillWidth: true
@@ -42,7 +59,7 @@ PageFrame {
         }
         Txt { visible: Backend.apps.length === 0; text: "Uygulama bilgisi okunamadı."; color: Theme.muted }
         Scroller {
-            maxHeight: root.wide ? Math.max(160, root.space - facts.height - 66 - head.height) : Infinity
+            maxHeight: root.wide ? Math.max(160, root.space - facts.height - 66 - head.height - (clean.visible ? clean.height + 20 : 0)) : Infinity
             GridLayout {
                 Layout.fillWidth: true
                 columns: root.wide ? 2 : 1

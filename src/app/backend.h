@@ -33,6 +33,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY sampled)
     // { plugged, battery }: what KDE switches to when the charger comes and goes. Empty without KDE.
     Q_PROPERTY(QVariantMap sourceModes READ sourceModes NOTIFY sourceModesChanged)
+    // { busy, before, after } in MB of free RAM; empty until the disk cache was emptied once
+    Q_PROPERTY(QVariantMap cleaning READ cleaning NOTIFY cleaningChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(int refreshRate READ refreshRate NOTIFY sampled)
     Q_PROPERTY(QString saveError READ saveError NOTIFY settingsChanged)
@@ -67,6 +69,9 @@ public:
     // The light as the service would show it, for the drawing of the keyboard.
     Q_INVOKABLE QColor keyboardColorAt(double seconds);
 
+    QVariantMap cleaning() const { return m_cleaning; }
+    Q_INVOKABLE void dropCaches();
+
     // 0 removes the limit.
     Q_INVOKABLE void setMemoryLimit(const QString &app, int mb);
     Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
@@ -84,6 +89,7 @@ Q_SIGNALS:
     void errorChanged();
     void sourceModesChanged();
     void gameChanged();
+    void cleaningChanged();
 
 private:
     void sample();
@@ -106,7 +112,7 @@ private:
     QString m_settingsPath, m_saveError;
     QTimer m_timer, m_sendTimer, m_limitTimer;
     bool m_serviceRunning = false;
-    QVariantMap m_service, m_game;
+    QVariantMap m_service, m_game, m_cleaning;
     QString m_error, m_powerdevilrc, m_unitDir;
     QHash<QString, QStringList> m_units; // of the running applications
     QVariantMap m_sourceModes;

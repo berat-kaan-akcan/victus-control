@@ -171,6 +171,8 @@ void Backend::sample()
 
     if (const auto mem = readMemInfo("/")) {
         m_now["memTotal"] = mem->totalMb;
+        m_now["memFree"] = mem->freeMb;
+        m_now["memCache"] = mem->cacheMb;
         m_now["memUsed"] = mem->totalMb - mem->availableMb;
         m_now["swapUsed"] = mem->swapUsedMb;
     }
@@ -203,6 +205,30 @@ void Backend::readMemory()
     }
     for (const MemoryLimit &l : std::as_const(limits)) // not running, but the limit waits for it
         add(l.name, 0, 0, l.mb, false);
+}
+
+void Backend::dropCaches()
+{
+    if (m_cleaning["busy"].toBool())
+        return;
+    const auto freeMb = [] { return readMemInfo("/").value_or(MemInfo()).freeMb; };
+    m_cleaning = {{"busy", true}, {"before", freeMb()}};
+    Q_EMIT cleaningChanged();
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(daemonCall("DropCaches")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, freeMb] {
+        const QDBusPendingReply<QString> reply = *w;
+        const QString problem = reply.isError() ? reply.error().message() : reply.value();
+        w->deleteLater();
+        setError(problem.isEmpty() ? QString() : tr("RAM temizlenemedi: %1").arg(problem));
+        if (problem.isEmpty()) {
+            m_cleaning["busy"] = false;
+            m_cleaning["after"] = freeMb();
+        } else {
+            m_cleaning.clear();
+        }
+        Q_EMIT cleaningChanged();
+        sample();
+    });
 }
 
 void Backend::setMemoryLimit(const QString &app, int mb)

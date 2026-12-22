@@ -78,7 +78,9 @@ std::optional<MemInfo> readMemInfo(const QString &root)
     if (!kb.contains("MemTotal") || !kb.contains("MemAvailable"))
         return std::nullopt;
     return MemInfo{kb["MemTotal"] / 1024, kb["MemAvailable"] / 1024,
-                   (kb.value("SwapTotal") - kb.value("SwapFree")) / 1024};
+                   (kb.value("SwapTotal") - kb.value("SwapFree")) / 1024, kb.value("MemFree") / 1024,
+                   // Shared memory is counted as cached, but dropping the cache does not free it.
+                   std::max<qint64>(0, kb.value("Cached") + kb.value("Buffers") + kb.value("SReclaimable") - kb.value("Shmem")) / 1024};
 }
 
 QString appNameFromUnit(const QString &unit)

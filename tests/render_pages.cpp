@@ -260,6 +260,10 @@ QTest::qWait(200);
     const auto limitOf = [&] { return backend->apps().value(0).toMap()["limit"].toInt(); };
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("MemoryPage")));
     QTest::qWait(300);
+    if (!click("cleanRam") || !QTest::qWaitFor([&] { return backend->cleaning().contains("after"); }, 4000))
+        return 16;
+    QTest::qWait(100);
+    shoot("MemoryPage-cleaned");
     const QString error = backend->error(); // limits need systemd, which the private bus does not have
     for (const bool limited : {true, false}) {
         QQuickItem *button = findItem(window->contentItem(), "limit-" + backend->apps().value(0).toMap()["name"].toString());

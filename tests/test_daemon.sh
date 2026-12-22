@@ -33,6 +33,9 @@ is "refuses an unknown fan mode" "$(call SetFanMode warp)" "('unknown fan mode',
 call SetFanMode max >/dev/null; is "changes only the fan mode" "$(cat $H/pwm1_enable) $(grep -c '"fixedRpm1": 3200' $R/state.json)" "0 1"
 call SetFanMode fixed >/dev/null; is "and back" "$(cat $H/pwm1_enable) $(cat $H/pwm1)" "1 141"
 is "keyboard colour" "$(cat $L/multi_intensity)" "255 0 0"
+is "a missing cache switch is reported" "$(call DropCaches)" "('could not empty the disk cache',)"
+mkdir -p $R/proc/sys/vm; : >$R/proc/sys/vm/drop_caches
+is "empties the disk cache" "$(call DropCaches) $(cat $R/proc/sys/vm/drop_caches)" "('',) 3"
 # A game's fan mode ends with the program that asked for it: the call below leaves the bus at once.
 is "refuses an unknown game mode" "$(call SetGameFans warp)" "('unknown fan mode',)"
 is "accepts a game mode" "$(call SetGameFans max)" "('',)"

@@ -20,6 +20,7 @@ W=$R/sys/class/powercap/intel-rapl-mmio:0; mkdir -p $W; echo package-0 >$W/name;
 fake limit-smi 'echo "nvidia-smi $*" >>$CALLS'
 $D --session --root $R --state $R/state.json --nvidia-smi $R/bin/limit-smi & PID=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Daemon
+mkdir -p $R/proc/sys/vm; : >$R/proc/sys/vm/drop_caches
 # A pretend game, seen by the real watcher.
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
 mkdir -p $R/proc/77; printf 'reaper\0SteamLaunch\0AppId=1\0--\0/s/steamapps/common/Hades/run\0' >$R/proc/77/cmdline
@@ -28,6 +29,7 @@ gdbus wait --session --timeout 5 org.freedesktop.UPower.PowerProfiles
 XDG_CONFIG_HOME=$HOME/.qttest/config "$(dirname "$D")/../agent/victus-memory" --root $R --interval 500 & AGENT=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Agent
 VICTUS_TEST_BUS=$DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM=offscreen "$@"; code=$?
+echo "drop caches: $(cat $R/proc/sys/vm/drop_caches)"
 echo "cpu limit: $(cat $W/constraint_0_power_limit_uw)"
 echo "keyboard: $(cat $L/multi_intensity), charge: $(cat $B/charge_mode), fan mode: $(cat $H/pwm1_enable)"
 sed "s/^/ran: /" $CALLS

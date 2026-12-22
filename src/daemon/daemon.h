@@ -39,6 +39,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString SetFanMode(const QString &mode);
     // fixed | curve | max for as long as the caller stays on the bus, empty to end it. Never stored.
     Q_SCRIPTABLE QString SetGameFans(const QString &mode);
+    // Empties the disk cache. Loses nothing: unwritten data stays.
+    Q_SCRIPTABLE QString DropCaches();
     void onPrepareForSleep(bool goingToSleep);
 
 private:

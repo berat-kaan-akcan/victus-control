@@ -17,7 +17,7 @@ private slots:
         QCOMPARE(s.cpuMaxTemp, 95);
         QCOMPARE(s.gpuMaxTemp, 87);
         QCOMPARE(s.memoryPressureAction, "notify");
-        QVERIFY(!s.showDropCaches);
+        QVERIFY(s.showDropCaches);
         QCOMPARE(s.updateMode, "full");
         QVERIFY(s.gameMode && s.gamePerformance && s.gameNotify && !s.gameOnBattery);
         QCOMPARE(s.gameFan, "keep");
@@ -132,7 +132,7 @@ private slots:
         Settings s;
         s.chargeStop = 70;
         s.chargeStart = 60;
-        s.showDropCaches = true;
+        s.showDropCaches = false;
         s.keyboardOn = false;
         s.keyboardBrightness = 40;
         s.keyboardColor = "#00ff7f";
