@@ -44,11 +44,6 @@ QDBusMessage watcherCall(const QString &method)
                                           "org.victuskontrol.Agent1", method);
 }
 
-bool watcherNeeded(const Settings &s)
-{
-    return s.gameMode || s.memoryPressureAction != "nothing";
-}
-
 QDBusMessage systemdCall(const QString &method)
 {
     return QDBusMessage::createMethodCall("org.freedesktop.systemd1", "/org/freedesktop/systemd1",
@@ -586,6 +581,12 @@ QVariantMap Backend::settings() const
         {"gameFan", s.gameFan},
         {"gameOnBattery", s.gameOnBattery},
         {"gameNotify", s.gameNotify},
+        {"warnHot", s.warnHot},
+        {"warnHotTemp", s.warnHotTemp},
+        {"warnBattery", s.warnBattery},
+        {"warnBatteryPercent", s.warnBatteryPercent},
+        {"warnGpu", s.warnGpu},
+        {"warnGpuMinutes", s.warnGpuMinutes},
         {"gameApps", s.gameApps},
         {"notGames", s.notGames},
         {"profiles", profilesToVariant(s.profiles)},
@@ -635,6 +636,12 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "gameFan") s.gameFan = value.toString();
     else if (key == "gameOnBattery") s.gameOnBattery = value.toBool();
     else if (key == "gameNotify") s.gameNotify = value.toBool();
+    else if (key == "warnHot") s.warnHot = value.toBool();
+    else if (key == "warnHotTemp") s.warnHotTemp = value.toInt();
+    else if (key == "warnBattery") s.warnBattery = value.toBool();
+    else if (key == "warnBatteryPercent") s.warnBatteryPercent = value.toInt();
+    else if (key == "warnGpu") s.warnGpu = value.toBool();
+    else if (key == "warnGpuMinutes") s.warnGpuMinutes = value.toInt();
     else {
         qWarning("Unknown setting: %s", qPrintable(key));
         return;

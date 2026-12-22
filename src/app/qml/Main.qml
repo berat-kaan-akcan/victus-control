@@ -13,7 +13,7 @@ Window {
     width: 1120
     height: 760
     minimumWidth: 480
-    minimumHeight: 570
+    minimumHeight: 620
     visible: true
     color: Theme.ink
 
@@ -50,6 +50,7 @@ Window {
                         { page: "PowerPage", text: "Güç", icon: "performance" },
                         { page: "GraphicsPage", text: "Ekran kartı", icon: "gpu" },
                         { page: "DriversPage", text: "Sürücüler", icon: "drivers" },
+                        { page: "WarningsPage", text: "Uyarılar", icon: "bell" },
                         { page: "SettingsPage", text: "Ayarlar", icon: "settings" }
                     ]
                     T.AbstractButton {

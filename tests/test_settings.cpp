@@ -22,6 +22,8 @@ private slots:
         QVERIFY(s.gameMode && s.gamePerformance && s.gameNotify && !s.gameOnBattery);
         QCOMPARE(s.gameFan, "keep");
         QVERIFY(!s.cpuLimit && !s.gpuLimit);
+        QVERIFY(s.warnHot && s.warnBattery && s.warnGpu);
+        QCOMPARE(s.warnBatteryPercent, 20);
         QCOMPARE(sanitized(s), s);
     }
     void gameSettingsSurviveAndAreChecked() {
@@ -36,6 +38,32 @@ private slots:
         QCOMPARE(r, sanitized(s));
         s.gameFan = "warp";
         QCOMPARE(sanitized(s).gameFan, "keep");
+    }
+    void warningsSurviveAndAreChecked() {
+        Settings s;
+        s.warnHot = s.warnBattery = s.warnGpu = false;
+        s.warnHotTemp = 85;
+        s.warnBatteryPercent = 30;
+        s.warnGpuMinutes = 25;
+        QCOMPARE(settingsFromJson(settingsToJson(s)), s);
+        s.warnHotTemp = 300;
+        s.warnBatteryPercent = 0;
+        s.warnGpuMinutes = 0;
+        const Settings r = sanitized(s);
+        QVERIFY(r.warnHotTemp == 95 && r.warnBatteryPercent == 15 && r.warnGpuMinutes == 5);
+    }
+    void watcherRunsOnlyWhenAsked() {
+        Settings s;
+        s.gameMode = s.warnHot = s.warnBattery = s.warnGpu = false;
+        s.memoryPressureAction = "nothing";
+        QVERIFY(!watcherNeeded(s));
+        for (bool Settings::*one : {&Settings::gameMode, &Settings::warnHot, &Settings::warnBattery, &Settings::warnGpu}) {
+            Settings t = s;
+            t.*one = true;
+            QVERIFY(watcherNeeded(t));
+        }
+        s.memoryPressureAction = "limit";
+        QVERIFY(watcherNeeded(s));
     }
     void clampsOutOfRange() {
         Settings s;

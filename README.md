@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.16.0).
+Geliştirme aşamasında (0.17.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -20,6 +20,7 @@ Geliştirme aşamasında (0.16.0).
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | NVIDIA kartını hangi programın uyandırdığı ve açık tuttuğu | Çalışıyor |
 | Seçilen uygulamaların yalnızca Intel kartını kullanması | Chrome ile denendi, çalışıyor |
+| Uyarılar: işlemci ısınınca, pil azalınca, ekran kartı boşuna uyanık kalınca | Çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
 | Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
@@ -72,6 +73,17 @@ NVIDIA kartı kullanılmayınca uyur ve güç harcamaz. Bir program kartı açı
 Listedeki bir uygulamada "Intel kullansın"a basınca o uygulama yalnızca Intel sürücüleriyle başlar ve NVIDIA kartını açmaz. Bunun için uygulamanın başlatma dosyası (`.desktop`) `~/.local/share/applications` altında değiştirilir, sistemin dosyalarına dokunulmaz. "Geri al" dosyayı eski haline döndürür. Seçim, uygulama menüden, panelden ya da bir bağlantıyla yeniden açılınca geçerli olur; terminalden başlatılan programları, Flatpak uygulamalarını ve CUDA kullanımını kapsamaz. Oyunlarda kullanılmamalı.
 
 ![Ekran kartı sayfası](docs/gorseller/ekran-karti.png)
+
+## Uyarılar
+
+Uyarılar sayfasında hangi durumda bildirim geleceği seçilir. Bildirimler pencere kapalıyken de gelir.
+
+- **İşlemci çok ısınınca:** Yarım dakikanın ortalaması seçilen sıcaklığa (70 ile 95 °C arası) ulaşınca. Kısa tepeler sayılmaz. İşlemci 10 °C soğumadan ve 15 dakika geçmeden tekrarlanmaz.
+- **Pil azalınca:** Pildeyken seçilen doluluğun altına inince bir kez. KDE'nin kendi uyarısı %10'da geldiği için en düşük seçenek %15'tir.
+- **Ekran kartı boşuna uyanık kalınca:** NVIDIA kartı seçilen süre boyunca (5 ile 60 dakika arası) uyumazsa kullanımına bakılır. Üç bakışta da %5'i geçmiyorsa kartı açık tutan uygulamalarla birlikte bildirilir. Uyuyan karta dokunulmaz, karta bağlı ekran varken uyarılmaz.
+- **RAM sıkışınca:** Bildirim gelir ya da en büyük uygulamanın belleği kendiliğinden sıkıştırılır.
+
+![Uyarılar sayfası](docs/gorseller/uyarilar.png)
 
 ## Klavye ışığı
 
@@ -131,7 +143,7 @@ BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabili
 
 Bellek sayfasında bir uygulamaya sınır koyunca `~/.config/systemd/user` altına küçük bir ayar dosyası yazılır (`MemoryHigh`). Uygulama kapanmaz, sınırı aşan belleği sıkıştırılır. Sınır pencere kapalıyken ve uygulama yeniden açıldığında da geçerlidir. Uygulamanın birden çok penceresi ayrı süreç grubundaysa sınır her birine ayrı uygulanır.
 
-`victus-memory`, RAM sıkışınca haber veren ve açılan oyunları fark eden küçük bir kullanıcı servisidir. Ayarlardan bellek için "Hiçbir şey" seçilir ve oyun modu kapatılırsa çalışmaz.
+`victus-memory`, uyarıları veren ve açılan oyunları fark eden küçük bir kullanıcı servisidir. Uyarıların hepsi ve oyun modu kapatılırsa çalışmaz.
 
 ## Güncellemeler
 

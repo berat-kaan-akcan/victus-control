@@ -137,7 +137,7 @@ int main(int argc, char **argv)
         if (window->width() > 900) {
             const bool fits = needed <= view->height();
             // The two longest may scroll in a smaller window.
-            tooTall += !fits && (window->height() >= 760 || (!name.startsWith("SettingsPage") && name != "ProfilesPage-full"));
+            tooTall += !fits && (window->height() >= 760 || name != "ProfilesPage-full");
             fprintf(stderr, "%s: %s needs %.0f of %.0f\n", fits ? "fits" : "TOO TALL", qPrintable(name), needed, view->height());
         }
         const QImage img = window->grabWindow();
@@ -154,7 +154,7 @@ int main(int argc, char **argv)
         return true;
     };
     for (const char *page : {"OverviewPage", "ProfilesPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
-                             "PowerPage", "GraphicsPage", "DriversPage", "SettingsPage"}) {
+                             "PowerPage", "GraphicsPage", "DriversPage", "WarningsPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
         if (!shoot(QString::fromLatin1(page)))
@@ -234,6 +234,14 @@ int main(int argc, char **argv)
                 return 19;
             show(QStringList(9, blender), QStringList(9, video)); // a long day must not make the page scroll
             shoot("GraphicsPage-long");
+        }
+        if (QByteArray(page) == "WarningsPage") {
+            if (!click("warnHot") || backend->settings()["warnHot"].toBool())
+                return 20;
+            QTest::qWait(100);
+            shoot("WarningsPage-off");
+            if (!click("warnHot") || !backend->settings()["warnHot"].toBool())
+                return 20;
         }
         if (QByteArray(page) == "BatteryPage") {
             // A pretend computer: on the charger, on battery, charging.

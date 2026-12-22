@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(victus-kontrol VERSION 0.16.0 LANGUAGES CXX)
+project(victus-kontrol VERSION 0.17.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ add_library(victuscore STATIC
   src/core/fancontrol.h src/core/fancontrol.cpp src/core/sysfs.h
   src/core/battery.h src/core/battery.cpp
   src/core/gpuwatch.h src/core/gpuwatch.cpp
+  src/core/warnings.h src/core/warnings.cpp
   src/core/intelapps.h src/core/intelapps.cpp
   src/core/charge.h src/core/charge.cpp
   src/core/keyboard.h src/core/keyboard.cpp
@@ -54,11 +55,12 @@ endif()
 add_test(NAME daemon COMMAND dbus-run-session -- ${CMAKE_SOURCE_DIR}/tests/test_daemon.sh $<TARGET_FILE:victusd>)
 add_test(NAME memory_watch COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- ${CMAKE_SOURCE_DIR}/tests/test_memory_watch.sh $<TARGET_FILE:victus-memory>)
 add_test(NAME game_mode COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- ${CMAKE_SOURCE_DIR}/tests/test_game_mode.sh $<TARGET_FILE:victus-memory> $<TARGET_FILE:victusd>)
+add_test(NAME warnings_live COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- ${CMAKE_SOURCE_DIR}/tests/test_warnings.sh $<TARGET_FILE:victus-memory>)
 add_executable(test_tray tests/test_tray.cpp tests/fixture.h)
 target_link_libraries(test_tray PRIVATE victustrayparts Qt6::Test)
 add_test(NAME tray COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- $<TARGET_FILE:test_tray>)
 set_tests_properties(tray PROPERTIES ENVIRONMENT "VICTUSD=$<TARGET_FILE:victusd>;QT_QPA_PLATFORM=offscreen")
-foreach(name telemetry memory settings profiles fancontrol sourcemodes charge keyboard lighteffect memorylimits updates games powerlimit battery gpuwatch intelapps)
+foreach(name telemetry memory settings profiles fancontrol sourcemodes charge keyboard lighteffect memorylimits updates games powerlimit battery gpuwatch intelapps warnings)
   add_executable(test_${name} tests/test_${name}.cpp tests/fixture.h)
   target_link_libraries(test_${name} PRIVATE victuscore Qt6::Test)
   add_test(NAME ${name} COMMAND test_${name})

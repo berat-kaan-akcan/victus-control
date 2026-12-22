@@ -56,13 +56,64 @@ Telemetry::Telemetry(QString root) : m_root(std::move(root))
         m_root += u'/';
 }
 
-bool Telemetry::gpuAsleep() const
+QString Telemetry::nvidiaDevice() const
 {
     for (const QString &dev : subdirs(m_root + "sys/bus/pci/devices")) {
         if (readText(dev + "/vendor") == "0x10de" && readText(dev + "/class").startsWith("0x03"))
-            return readText(dev + "/power/runtime_status") == "suspended";
+            return dev;
+    }
+    return {};
+}
+
+bool Telemetry::gpuAsleep() const
+{
+    const QString dev = nvidiaDevice();
+    return !dev.isEmpty() && readText(dev + "/power/runtime_status") == "suspended";
+}
+
+bool Telemetry::gpuAwake() const
+{
+    const QString dev = nvidiaDevice();
+    return !dev.isEmpty() && readText(dev + "/power/runtime_status") == "active";
+}
+
+bool Telemetry::gpuHasScreen() const
+{
+    const QString dev = nvidiaDevice();
+    if (dev.isEmpty())
+        return false;
+    for (const QString &card : subdirs(dev + "/drm")) {
+        for (const QString &port : subdirs(card)) {
+            if (readText(port + "/status") == "connected")
+                return true;
+        }
     }
     return false;
+}
+
+std::optional<double> Telemetry::cpuTemp() const
+{
+    // hwmon numbers change between boots, so sensors are matched by name.
+    for (const QString &h : subdirs(m_root + "sys/class/hwmon")) {
+        if (readText(h + "/name") != "coretemp")
+            continue;
+        for (const QString &label : QDir(h).entryList({"temp*_label"}, QDir::Files)) {
+            if (readText(h + '/' + label) == "Package id 0")
+                return readMilli(h + '/' + QString(label).replace("_label", "_input"));
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<int> Telemetry::batteryPercent() const
+{
+    for (const QString &p : subdirs(m_root + "sys/class/power_supply")) {
+        if (readText(p + "/type") == "Battery") {
+            if (const auto percent = readInt(p + "/capacity"))
+                return percent;
+        }
+    }
+    return std::nullopt;
 }
 
 QString Telemetry::powerProfile() const
@@ -88,8 +139,8 @@ Snapshot Telemetry::read()
 {
     Snapshot s;
     s.plugged = plugged();
+    s.cpuTemp = cpuTemp();
 
-    // hwmon numbers change between boots, so sensors are matched by name.
     for (const QString &h : subdirs(m_root + "sys/class/hwmon")) {
         const QString name = readText(h + "/name");
         if (name == "hp") {
@@ -97,11 +148,6 @@ Snapshot Telemetry::read()
             s.fan2Rpm = readInt(h + "/fan2_input");
         } else if (name == "nvme" && !s.nvmeTemp) {
             s.nvmeTemp = readMilli(h + "/temp1_input");
-        } else if (name == "coretemp") {
-            for (const QString &label : QDir(h).entryList({"temp*_label"}, QDir::Files)) {
-                if (readText(h + '/' + label) == "Package id 0")
-                    s.cpuTemp = readMilli(h + '/' + QString(label).replace("_label", "_input"));
-            }
         }
     }
 

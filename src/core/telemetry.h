@@ -28,8 +28,15 @@ public:
     bool gpuAsleep() const;
     QString powerProfile() const;
     std::optional<bool> plugged() const;
+    std::optional<double> cpuTemp() const;
+    std::optional<int> batteryPercent() const;
+    // Present and in use or idling, not asleep or on its way there.
+    bool gpuAwake() const;
+    // A screen is connected to a port of the NVIDIA GPU, so it cannot sleep.
+    bool gpuHasScreen() const;
 
 private:
+    QString nvidiaDevice() const;
     QString m_root;
     std::optional<quint64> m_lastEnergy;
     QElapsedTimer m_energyClock;

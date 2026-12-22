@@ -141,6 +141,9 @@ Settings sanitized(Settings s)
     s.cpuWattsBattery = std::clamp(s.cpuWattsBattery, 15, 55);
     s.gpuMaxMhz = std::clamp(s.gpuMaxMhz, 1000, 2500);
     oneOf(s.gameFan, {"keep", "fixed", "curve", "max"});
+    s.warnHotTemp = std::clamp(s.warnHotTemp, 70, 95);
+    s.warnBatteryPercent = std::clamp(s.warnBatteryPercent, 15, 50);
+    s.warnGpuMinutes = std::clamp(s.warnGpuMinutes, 5, 60);
     s.gameApps = sanitizedNames(s.gameApps);
     s.notGames = sanitizedNames(s.notGames);
     s.profiles = s.profiles.mid(0, kMaxProfiles);
@@ -149,6 +152,11 @@ Settings sanitized(Settings s)
     s.fanCurve1 = sanitizedCurve(s.fanCurve1);
     s.fanCurve2 = sanitizedCurve(s.fanCurve2);
     return s;
+}
+
+bool watcherNeeded(const Settings &s)
+{
+    return s.gameMode || s.memoryPressureAction != "nothing" || s.warnHot || s.warnBattery || s.warnGpu;
 }
 
 Settings loadSettings(const QString &path)
@@ -193,6 +201,12 @@ Settings settingsFromJson(const QByteArray &json)
     s.gameFan = o["gameFan"].toString(s.gameFan);
     s.gameOnBattery = o["gameOnBattery"].toBool(s.gameOnBattery);
     s.gameNotify = o["gameNotify"].toBool(s.gameNotify);
+    s.warnHot = o["warnHot"].toBool(s.warnHot);
+    s.warnHotTemp = o["warnHotTemp"].toInt(s.warnHotTemp);
+    s.warnBattery = o["warnBattery"].toBool(s.warnBattery);
+    s.warnBatteryPercent = o["warnBatteryPercent"].toInt(s.warnBatteryPercent);
+    s.warnGpu = o["warnGpu"].toBool(s.warnGpu);
+    s.warnGpuMinutes = o["warnGpuMinutes"].toInt(s.warnGpuMinutes);
     readNames(o, "gameApps", s.gameApps);
     readNames(o, "notGames", s.notGames);
     readProfiles(o, s.profiles);
@@ -237,6 +251,12 @@ QByteArray settingsToJson(const Settings &in)
         {"gameFan", s.gameFan},
         {"gameOnBattery", s.gameOnBattery},
         {"gameNotify", s.gameNotify},
+        {"warnHot", s.warnHot},
+        {"warnHotTemp", s.warnHotTemp},
+        {"warnBattery", s.warnBattery},
+        {"warnBatteryPercent", s.warnBatteryPercent},
+        {"warnGpu", s.warnGpu},
+        {"warnGpuMinutes", s.warnGpuMinutes},
         {"gameApps", QJsonArray::fromStringList(s.gameApps)},
         {"notGames", QJsonArray::fromStringList(s.notGames)},
         {"profiles", profilesToJson(s.profiles)},

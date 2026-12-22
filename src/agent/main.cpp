@@ -1,6 +1,7 @@
 #include "gamemode.h"
 #include "memorylimits.h"
 #include "settings.h"
+#include "warnings.h"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -9,18 +10,23 @@
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
 #include <unistd.h>
 
-// Watches for memory shortage and for games in the user's session. Runs only while a setting asks for it.
+// Watches for memory shortage, games, heat, a low battery and an idle graphics card in the user's session. Runs only while a setting asks for it.
 class Agent : public QObject {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.victuskontrol.Agent1")
 public:
-    Agent(QString root, double threshold, int intervalMs)
-        : m_root(std::move(root)), m_policy(threshold), m_games(m_root)
+    // `speed` lets the clock of the warnings run faster, for tests.
+    Agent(QString root, double threshold, int intervalMs, QString nvidiaSmi, double speed)
+        : m_root(std::move(root)), m_nvidiaSmi(std::move(nvidiaSmi)), m_speed(speed), m_policy(threshold), m_games(m_root), m_telemetry(m_root)
     {
         m_timer.setTimerType(intervalMs < 1000 ? Qt::CoarseTimer : Qt::VeryCoarseTimer); // the latter counts in seconds
         m_timer.setInterval(intervalMs);
@@ -38,7 +44,6 @@ public:
         return loadSettings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
                             + "/victus-kontrol/settings.json");
     }
-    static bool wanted(const Settings &s) { return s.gameMode || s.memoryPressureAction != "nothing"; }
 
 public Q_SLOTS:
     // JSON: { game, performance, fans }
@@ -58,10 +63,66 @@ private:
     {
         const Settings s = settings();
         m_games.check(s, now);
-        if (!wanted(s))
+        if (!watcherNeeded(s))
             return QCoreApplication::quit();
         if (s.memoryPressureAction != "nothing")
             checkMemory(s.memoryPressureAction);
+        warn(s);
+    }
+
+    void warn(const Settings &s)
+    {
+        const auto now = [this] { return qint64(QDateTime::currentMSecsSinceEpoch() * m_speed); };
+        // A warning that is switched off forgets what it has seen.
+        if (!s.warnHot)
+            m_heat = {};
+        else if (const auto temp = m_heat.alarm(m_telemetry.cpuTemp(), s.warnHotTemp, now()))
+            notify(m_heatNotification, QString("İşlemci %1 °C").arg(*temp),
+                   QString("Yarım dakikadır bu kadar sıcak. Hava deliklerinin önü açık mı bak.%1")
+                       .arg(s.cpuLimit ? "" : " Güç sayfasından sınır koymak da sıcaklığı düşürür."), {});
+
+        if (!s.warnBattery) {
+            m_battery = {};
+        } else {
+            const auto percent = m_telemetry.batteryPercent();
+            if (m_battery.alarm(percent, m_telemetry.plugged(), s.warnBatteryPercent))
+                notify(m_batteryNotification, QString("Pil %%1").arg(*percent), "Şarj aletini takma vakti.", {});
+        }
+
+        if (!s.warnGpu)
+            m_idleGpu = {};
+        else if (m_idleGpu.due(m_telemetry.gpuAwake(), m_telemetry.gpuHasScreen(), s.warnGpuMinutes, now())
+                 && m_idleGpu.alarm(gpuUtilization(), now()))
+            notify(m_gpuNotification, "Ekran kartı boşuna uyanık",
+                   QString("%1 dakikadır açık ama iş yapmıyor, pili daha çabuk bitirir. %2").arg(s.warnGpuMinutes).arg(gpuHolders()), {});
+    }
+
+    std::optional<int> gpuUtilization() const
+    {
+        QProcess smi;
+        smi.start(m_nvidiaSmi, {"--query-gpu=temperature.gpu,power.draw,utilization.gpu,clocks.gr,memory.used,memory.total",
+                                "--format=csv,noheader,nounits"});
+        if (!smi.waitForFinished(5000) || smi.exitStatus() != QProcess::NormalExit || smi.exitCode() != 0)
+            return std::nullopt;
+        return parseNvidiaSmi(smi.readAllStandardOutput()).util;
+    }
+
+    // The user's applications that have the card open, as a sentence.
+    QString gpuHolders() const
+    {
+        const QDBusReply<QString> reply = QDBusConnection::systemBus().call(QDBusMessage::createMethodCall(
+            "org.victuskontrol.Daemon", "/org/victuskontrol/Daemon", "org.victuskontrol.Daemon1", "GraphicsUse"), QDBus::Block, 5000);
+        QStringList names;
+        if (reply.isValid()) {
+            for (const QJsonValue &h : QJsonDocument::fromJson(reply.value().toUtf8())["holders"].toArray()) {
+                const QString unit = h["unit"].toString();
+                if (unit.startsWith("app-"))
+                    names += appTitle(m_root, unit);
+            }
+        }
+        names.removeDuplicates();
+        return names.isEmpty() ? QString("Uyandıranlar Ekran kartı sayfasında yazar.")
+                               : QString("Açık tutan: %1.").arg(names.mid(0, 3).join(", "));
     }
 
     void checkMemory(const QString &what)
@@ -110,11 +171,16 @@ private:
             qWarning("notification: %s", qPrintable(reply.error().message()));
     }
 
-    QString m_root, m_offered;
+    QString m_root, m_nvidiaSmi, m_offered;
+    double m_speed;
     PressurePolicy m_policy;
     QTimer m_timer;
     GameMode m_games;
-    uint m_notification = 0, m_gameNotification = 0;
+    Telemetry m_telemetry;
+    HeatWarning m_heat;
+    BatteryWarning m_battery;
+    IdleGpuWarning m_idleGpu;
+    uint m_notification = 0, m_gameNotification = 0, m_heatNotification = 0, m_batteryNotification = 0, m_gpuNotification = 0;
 };
 
 int main(int argc, char **argv)
@@ -125,11 +191,14 @@ int main(int argc, char **argv)
         {"root", "Directory that holds sys/ and proc/.", "dir", "/"},
         {"threshold", "Memory pressure in percent that counts as a shortage.", "percent", "10"},
         {"interval", "Milliseconds between checks.", "ms", "5000"},
+        {"nvidia-smi", "Program that tells how busy the graphics card is.", "file", "nvidia-smi"},
+        {"speed", "How many times faster time passes for the warnings.", "factor", "1"},
     });
     args.process(app);
-    if (!Agent::wanted(Agent::settings()))
+    if (!watcherNeeded(Agent::settings()))
         return 0;
-    Agent agent(args.value("root"), args.value("threshold").toDouble(), args.value("interval").toInt());
+    Agent agent(args.value("root"), args.value("threshold").toDouble(), args.value("interval").toInt(),
+                args.value("nvidia-smi"), args.value("speed").toDouble());
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.registerObject("/org/victuskontrol/Agent", &agent, QDBusConnection::ExportScriptableSlots)
         || !bus.registerService("org.victuskontrol.Agent"))

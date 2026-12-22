@@ -49,6 +49,17 @@ Segmented {
                     Stepper { label: "Ekran kartı sınırı"; value: root.s.gpuMaxTemp; from: 70; to: 87; format: v => v + " °C"; onPicked: v => Backend.set("gpuMaxTemp", v) }
                 }
             }
+        }
+        Stack {
+            ChargeSettings { heading: "Pil" }
+            Panel {
+                Heading { text: "Bellek" }
+                SettingRow {
+                    title: "\"RAM temizle\" düğmesini göster"
+                    detail: "Bellek sayfasında durur, disk önbelleğini boşaltır"
+                    Toggle { checked: root.s.showDropCaches; Accessible.name: "RAM temizle düğmesini göster"; onClicked: Backend.set("showDropCaches", checked) }
+                }
+            }
             Panel {
                 SettingRow {
                     title: "Güncelleme biçimi"
@@ -60,28 +71,6 @@ Segmented {
                         options: [{ value: "full", text: "Tam sistem" }, { value: "selected", text: "Seçtiklerim" }]
                         onPicked: v => Backend.set("updateMode", v)
                     }
-                }
-            }
-        }
-        Stack {
-            ChargeSettings { heading: "Pil" }
-            Panel {
-                Heading { text: "Bellek" }
-                SettingRow {
-                    title: "RAM sıkışınca"
-                    detail: root.s.memoryPressureAction === "limit" ? "En çok RAM kullanan uygulamanın bekleyen belleği sıkıştırılır, uygulama kapanmaz"
-                        : root.s.memoryPressureAction === "notify" ? "Bildirimdeki düğmeyle en büyük uygulamanın belleğini sıkıştırabilirsin"
-                        : "Bellek izlenmez"
-                    Segmented {
-                        current: root.s.memoryPressureAction
-                        options: [{ value: "notify", text: "Bildir" }, { value: "limit", text: "Sıkıştır" }, { value: "nothing", text: "Hiçbir şey" }]
-                        onPicked: v => Backend.set("memoryPressureAction", v)
-                    }
-                }
-                SettingRow {
-                    title: "\"RAM temizle\" düğmesini göster"
-                    detail: "Bellek sayfasında durur, disk önbelleğini boşaltır"
-                    Toggle { checked: root.s.showDropCaches; Accessible.name: "RAM temizle düğmesini göster"; onClicked: Backend.set("showDropCaches", checked) }
                 }
             }
         }

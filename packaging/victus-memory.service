@@ -1,5 +1,5 @@
 [Unit]
-Description=Victus Kontrol memory and game watch
+Description=Victus Kontrol memory, game and warning watch
 PartOf=graphical-session.target
 After=graphical-session.target
 
