@@ -1,4 +1,5 @@
 #pragma once
+#include "battery.h"
 #include "lighteffect.h"
 #include "memory.h"
 #include "settings.h"
@@ -11,6 +12,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QVariantMap>
+#include <functional>
 #include <qqmlintegration.h>
 
 // Bridges the core library, the fan service and the system power profile to QML.
@@ -22,6 +24,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap now READ now NOTIFY sampled)
     Q_PROPERTY(QVariantList cpuTempHistory READ cpuTempHistory NOTIFY sampled)
     Q_PROPERTY(QVariantList gpuTempHistory READ gpuTempHistory NOTIFY sampled)
+    // { now, day, week, health }: seconds, and lists of { t, v } with percentages. Empty lists when nothing is known.
+    Q_PROPERTY(QVariantMap batteryHistory READ batteryHistory NOTIFY batteryHistoryChanged)
     Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     // Index of the profile that matches everything right now, or -1.
@@ -49,7 +53,9 @@ public:
     QVariantMap now() const { return m_now; }
     QVariantList cpuTempHistory() const { return m_cpuHistory; }
     QVariantList gpuTempHistory() const { return m_gpuHistory; }
+    QVariantMap batteryHistory() const { return m_batteryHistory; }
     QVariantList apps() const { return m_apps; }
+    void setRoot(const QString &root); // for tests: read the sensors of a pretend computer
     QVariantMap settings() const;
     QVariantMap versions() const { return m_versions; }
     QString saveError() const { return m_saveError; }
@@ -101,8 +107,13 @@ Q_SIGNALS:
     void gameChanged();
     void cleaningChanged();
     void activeProfileChanged();
+    void batteryHistoryChanged();
 
 private:
+    void describeBattery();
+    void readBatteryHistory();
+    void readBatteryHealth();
+    void askUPower(const QString &kind, std::function<void(const QList<HistoryPoint> &)> then);
     void sample();
     void pollGpu();
     void readVersions();
@@ -134,5 +145,10 @@ private:
     QElapsedTimer m_sinceGpuPoll;
     GpuReading m_gpu;
     QVariantMap m_now, m_versions;
+    Snapshot m_last;
+    BatteryClock m_battery;
+    std::optional<double> m_typicalWatts; // on battery, over the last week
+    QVariantMap m_batteryHistory;
+    QElapsedTimer m_sinceSample, m_sinceBatteryHistory;
     QVariantList m_cpuHistory, m_gpuHistory, m_apps;
 };

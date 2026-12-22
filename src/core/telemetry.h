@@ -6,9 +6,10 @@
 
 struct Snapshot {
     std::optional<double> cpuTemp, cpuWatts, cpuUsage, nvmeTemp, batteryHealth;
+    std::optional<double> batteryWatts, batteryWh, batteryFullWh, batteryDesignWh; // watts: in or out
     std::optional<int> fan1Rpm, fan2Rpm, batteryPercent, muxMode;
     std::optional<bool> plugged; // a charger (barrel or USB-C) is supplying power
-    QString batteryStatus, powerProfile, boardName;
+    QString batteryName, batteryStatus, powerProfile, boardName;
     bool gpuAsleep = false;
 };
 

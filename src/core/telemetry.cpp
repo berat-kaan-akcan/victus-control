@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 
 namespace {
 
@@ -30,6 +31,12 @@ std::optional<double> readMilli(const QString &path)
 {
     const auto v = readNumber(path);
     return v ? std::optional(*v / 1000.0) : std::nullopt;
+}
+
+std::optional<double> readMicro(const QString &path)
+{
+    const auto v = readNumber(path);
+    return v ? std::optional(*v / 1e6) : std::nullopt;
 }
 
 QStringList subdirs(const QString &path)
@@ -103,11 +110,14 @@ Snapshot Telemetry::read()
         if (type != "Battery" || s.batteryPercent)
             continue;
         s.batteryPercent = readInt(p + "/capacity");
+        s.batteryName = QFileInfo(p).fileName();
         s.batteryStatus = readText(p + "/status");
-        const auto full = readNumber(p + "/energy_full");
-        const auto design = readNumber(p + "/energy_full_design");
-        if (full && design && *design > 0)
-            s.batteryHealth = 100.0 * *full / *design;
+        s.batteryWatts = readMicro(p + "/power_now");
+        s.batteryWh = readMicro(p + "/energy_now");
+        s.batteryFullWh = readMicro(p + "/energy_full");
+        s.batteryDesignWh = readMicro(p + "/energy_full_design");
+        if (s.batteryFullWh && s.batteryDesignWh && *s.batteryDesignWh > 0)
+            s.batteryHealth = 100.0 * *s.batteryFullWh / *s.batteryDesignWh;
     }
 
     const QString rapl = m_root + "sys/class/powercap/intel-rapl:0/";

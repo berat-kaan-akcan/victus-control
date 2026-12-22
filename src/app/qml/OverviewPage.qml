@@ -149,7 +149,8 @@ PageFrame {
             Reading {
                 title: "Pil"
                 figure: Theme.percent(root.now.batteryPercent)
-                detail: "Sağlığı " + Theme.percent(root.now.batteryHealth)
+                detail: root.now.batteryTime === undefined ? "Sağlığı " + Theme.percent(root.now.batteryHealth)
+                    : root.now.batteryStatus === "Charging" ? "Sınıra " + root.now.batteryTime : root.now.batteryTime + " kaldı"
                 share: (root.now.batteryPercent ?? 0) / 100
             }
             Reading {

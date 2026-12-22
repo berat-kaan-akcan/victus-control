@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.13.0).
+Geliştirme aşamasında (0.14.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -22,6 +22,7 @@ Geliştirme aşamasında (0.13.0).
 | Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
+| Pilde kalan süre, tüketim, doluluk ve sağlık geçmişi | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
 | "RAM temizle" düğmesi (disk önbelleğini boşaltır, ayarlardan gizlenebilir) | Çalışıyor |
 | Sürücü sürümleri, güncelleme denetimi, güncellemeyi terminalde başlatma | Çalışıyor |
@@ -51,6 +52,14 @@ Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir
 Bir profil güç modunu, fanları, klavye ışığını ve işlemci güç sınırını tek tıkla birlikte değiştirir. Ders, Oyun ve Gece hazır gelir, içerikleri değiştirilebilir, altıya kadar profil eklenebilir. "Değiştirme" seçilen bölüm olduğu gibi kalır. Saatin yanındaki simgenin sağ tık menüsünden de geçilebilir.
 
 ![Profiller sayfası](docs/gorseller/profiller.png)
+
+## Pil
+
+Pil sayfası pildeyken kalan süreyi ve tüketimi, şarj olurken sınıra kadar kalan süreyi, fişteyken de son 7 günün ortalamasıyla fişten çekince ne kadar gideceğini gösterir. Hepsi tahmindir: kalan süre son birkaç dakikanın tüketiminden hesaplanır, yapılan işe göre değişir.
+
+Doluluk geçmişi sistemin pil servisinden (UPower) gelir ve yaklaşık bir haftayı kapsar. Pil sağlığını `victusd` günde bir kez `/var/lib/victus-kontrol/battery-health` dosyasına yazar. Kalan süre, simgenin üzerine gelince de görünür.
+
+![Pil sayfası](docs/gorseller/pil.png)
 
 ## Klavye ışığı
 

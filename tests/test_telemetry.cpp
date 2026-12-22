@@ -43,10 +43,15 @@ private slots:
         r.write("sys/class/power_supply/BAT1/capacity", "100\n");
         r.write("sys/class/power_supply/BAT1/status", "Full\n");
         r.write("sys/class/power_supply/BAT1/energy_full", "52940000\n");
+        r.write("sys/class/power_supply/BAT1/energy_now", "49070000\n");
+        r.write("sys/class/power_supply/BAT1/power_now", "12400000\n");
         r.write("sys/class/power_supply/BAT1/energy_full_design", "70070000\n");
         const Snapshot s = Telemetry(r.path()).read();
         QCOMPARE(s.batteryPercent, std::optional(100));
         QCOMPARE(s.batteryStatus, QStringLiteral("Full"));
+        QCOMPARE(s.batteryName, QStringLiteral("BAT1"));
+        QCOMPARE(s.batteryWatts, std::optional(12.4));
+        QCOMPARE(s.batteryWh, std::optional(49.07));
         QVERIFY(s.batteryHealth && qAbs(*s.batteryHealth - 75.6) < 0.1);
     }
     void pluggedFromAnySupply() {

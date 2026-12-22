@@ -1,9 +1,11 @@
 #include "daemon.h"
+#include "battery.h"
 #include "sysfs.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <systemd/sd-daemon.h>
@@ -19,6 +21,11 @@ constexpr int kMaxJson = 64 * 1024;
 QString Daemon::Options::powerSavePath() const
 {
     return QFileInfo(statePath).path() + "/cpu-power-before";
+}
+
+QString Daemon::Options::healthPath() const
+{
+    return QFileInfo(statePath).path() + "/battery-health";
 }
 
 Daemon::Daemon(Options o)
@@ -68,6 +75,16 @@ void Daemon::applyCharge(const Snapshot &s)
     m_plugged = s.plugged;
     m_chargePaused = m_chargePolicy.pause(m_settings, s.batteryPercent);
     m_chargeError = m_charge.apply(m_chargePaused, verify);
+}
+
+void Daemon::noteHealth(const Snapshot &s)
+{
+    const QDate today = QDate::currentDate();
+    if (m_healthDay == today || !s.batteryFullWh || !s.batteryDesignWh)
+        return;
+    m_healthDay = today; // also when it fails: once a day is enough to complain
+    if (!recordHealth(m_options.healthPath(), {today, *s.batteryFullWh, *s.batteryDesignWh}))
+        qWarning("could not write %s", qPrintable(m_options.healthPath()));
 }
 
 int Daemon::effectColor()
@@ -146,6 +163,7 @@ void Daemon::tick()
     if (!m_error.isEmpty())
         qWarning("fan control: %s", qPrintable(m_error));
     applyCharge(s);
+    noteHealth(s);
     lightKeyboard(s);
     m_powerError = m_power.apply(!m_settings.cpuLimit ? std::nullopt
         : std::optional(s.plugged.value_or(true) ? m_settings.cpuWatts : m_settings.cpuWattsBattery));
@@ -230,6 +248,14 @@ QString Daemon::DropCaches()
         return QStringLiteral("not authorized");
     return spit(m_options.root + "/proc/sys/vm/drop_caches", "3") ? QString()
                                                                  : QStringLiteral("could not empty the disk cache");
+}
+
+QString Daemon::BatteryHealth()
+{
+    QJsonArray out;
+    for (const HealthEntry &e : readHealth(m_options.healthPath()))
+        out.append(QJsonObject{{"day", e.day.toString(Qt::ISODate)}, {"percent", e.percent()}});
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }
 
 QString Daemon::Status()

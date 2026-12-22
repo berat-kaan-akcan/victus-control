@@ -203,6 +203,38 @@ int main(int argc, char **argv)
                 backend->set(key, before[key]);
             QTest::qWait(300);
         }
+        if (QByteArray(page) == "BatteryPage") {
+            // A pretend computer: on the charger, on battery, charging.
+            const QString root = qEnvironmentVariable("VICTUS_TEST_ROOT"), battery = root + "/sys/class/power_supply/BAT1/";
+            const auto write = [](const QString &path, const QByteArray &text) {
+                QFile f(path);
+                return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
+            };
+            const auto left = [&] { return findItem(window->contentItem(), "timeLeft")->property("value").toString(); };
+            const auto points = [&](const char *chart) { return findItem(window->contentItem(), chart)->property("points").toList().size(); };
+            const auto see = [&](const QByteArray &status, const QByteArray &uw, const QString &expected, const char *picture) {
+                const bool ok = write(battery + "status", status) && write(battery + "power_now", uw);
+                backend->setRoot(root);
+                QTest::qWait(600);
+                shoot(picture);
+                fprintf(stderr, "battery %s: %s\n", status.constData(), qPrintable(left()));
+                return ok && left() == expected;
+            };
+            if (!see("Not charging", "0", "4 sa 5 dk", "BatteryPage-plugged") || points("healthChart") < 50 || points("chargeChart") < 3
+                || !click("choice-week") || points("chargeChart") < 100
+                || !see("Discharging", "14000000", "3 sa 30 dk", "BatteryPage-battery"))
+                return 18;
+            write(battery + "energy_now", "30000000");
+            if (!see("Charging", "60000000", "12 dk", "BatteryPage-charging"))
+                return 18;
+            QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("OverviewPage")));
+            QTest::qWait(400);
+            shoot("OverviewPage-charging");
+            write(battery + "energy_now", "49070000");
+            write(battery + "status", "Not charging");
+            backend->setRoot("/");
+            QTest::qWait(200);
+        }
         if (QByteArray(page) == "KeyboardPage") {
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)

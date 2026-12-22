@@ -1,7 +1,9 @@
 #pragma once
+#include "battery.h"
 #include "settings.h"
 #include "telemetry.h"
 
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QDBusMessage>
 #include <QMenu>
@@ -38,6 +40,8 @@ private:
     QTimer m_timer;
     QFileSystemWatcher m_files;
     Snapshot m_now;
+    BatteryClock m_battery;
+    QElapsedTimer m_sinceRead;
     Settings m_settings; // as the app stored them, with the fan mode the service really has
     QString m_fanMode, m_drawn;
     QList<QAction *> m_profiles;

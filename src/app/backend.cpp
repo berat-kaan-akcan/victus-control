@@ -3,6 +3,7 @@
 #include "profiles.h"
 #include "sourcemodes.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -12,6 +13,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QGuiApplication>
 #include <QJsonObject>
@@ -25,6 +27,8 @@ namespace {
 
 constexpr int kSampleMs = 2000;
 constexpr int kHistory = 60;
+constexpr int kBatteryHistoryMs = 60000;
+constexpr qint64 kDay = 24 * 3600;
 constexpr int kSmallAppMb = 20; // not worth a row
 const QString kService = QStringLiteral("org.victuskontrol.Daemon");
 
@@ -86,6 +90,14 @@ QVariantList curveToVariant(const QList<CurvePoint> &c)
     return out;
 }
 
+QVariantList pointsToVariant(const QList<HistoryPoint> &points)
+{
+    QVariantList out;
+    for (const HistoryPoint &p : points)
+        out.append(QVariantMap{{"t", p.time}, {"v", p.value}});
+    return out;
+}
+
 QVariantList profilesToVariant(const QList<Profile> &profiles)
 {
     QVariantList out;
@@ -135,6 +147,8 @@ void Backend::setActive(bool on)
     if (on == m_timer.isActive())
         return;
     if (on) {
+        m_battery = {}; // the window was closed; what was used before says little
+        m_sinceBatteryHistory.invalidate();
         sample();
         m_timer.start();
     } else {
@@ -157,7 +171,9 @@ void Backend::pollGpu()
 
 void Backend::sample()
 {
-    const Snapshot s = m_telemetry.read();
+    const Snapshot s = m_last = m_telemetry.read();
+    m_battery.read(s, m_sinceSample.isValid() ? m_sinceSample.elapsed() / 1000.0 : 0);
+    m_sinceSample.start();
     if (s.gpuAsleep) {
         m_gpu = GpuReading();
         m_sinceGpuPoll.invalidate(); // measure right away once something wakes it
@@ -173,8 +189,7 @@ void Backend::sample()
     put(m_now, "nvmeTemp", s.nvmeTemp);
     put(m_now, "fan1", s.fan1Rpm);
     put(m_now, "fan2", s.fan2Rpm);
-    put(m_now, "batteryPercent", s.batteryPercent);
-    put(m_now, "batteryHealth", s.batteryHealth);
+    describeBattery();
     put(m_now, "gpuTemp", m_gpu.temp);
     put(m_now, "gpuWatts", m_gpu.watts);
     put(m_now, "gpuUtil", m_gpu.util);
@@ -182,7 +197,6 @@ void Backend::sample()
     put(m_now, "gpuMemUsed", m_gpu.memUsed);
     put(m_now, "gpuMemTotal", m_gpu.memTotal);
     m_now["gpuAsleep"] = s.gpuAsleep;
-    m_now["batteryStatus"] = s.batteryStatus;
     m_now["powerProfile"] = s.powerProfile;
     m_now["supported"] = s.boardName == "8BBE";
 
@@ -195,12 +209,106 @@ void Backend::sample()
     }
     readMemory();
 
+    if (!m_sinceBatteryHistory.isValid() || m_sinceBatteryHistory.elapsed() >= kBatteryHistoryMs)
+        readBatteryHistory();
     refreshService();
     refreshGame();
     readModes(); // System Settings can change these too
     remember(m_cpuHistory, s.cpuTemp);
     remember(m_gpuHistory, m_gpu.temp);
     Q_EMIT sampled();
+}
+
+void Backend::setRoot(const QString &root)
+{
+    m_telemetry = Telemetry(root);
+    m_battery = {};
+    m_sinceBatteryHistory.invalidate();
+    sample();
+}
+
+void Backend::describeBattery()
+{
+    const Snapshot &s = m_last;
+    put(m_now, "batteryPercent", s.batteryPercent);
+    put(m_now, "batteryHealth", s.batteryHealth);
+    put(m_now, "batteryFullWh", s.batteryFullWh);
+    put(m_now, "batteryDesignWh", s.batteryDesignWh);
+    put(m_now, "batteryWatts", m_battery.watts());
+    put(m_now, "batteryTypicalWatts", m_typicalWatts);
+    m_now["batteryStatus"] = s.batteryStatus;
+    if (const auto minutes = m_battery.minutes(m_settings.chargeLimitEnabled ? m_settings.chargeStop : 100))
+        m_now["batteryTime"] = durationText(*minutes);
+    if (const auto minutes = minutesFor(s.batteryWh.value_or(0), m_typicalWatts))
+        m_now["batteryTypicalTime"] = durationText(*minutes);
+}
+
+void Backend::askUPower(const QString &kind, std::function<void(const QList<HistoryPoint> &)> then)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall("org.freedesktop.UPower",
+        "/org/freedesktop/UPower/devices/battery_" + m_last.batteryName, "org.freedesktop.UPower.Device", "GetHistory");
+    // One day more than is shown, to know the value at the edge. So many points that UPower does not thin them out.
+    call << kind << uint(8 * kDay) << uint(100000);
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [w, then = std::move(then)] {
+        w->deleteLater();
+        QList<HistoryPoint> points;
+        const QVariant answer = w->isError() ? QVariant() : w->reply().arguments().value(0);
+        if (answer.canConvert<QDBusArgument>() && w->reply().signature() == "a(udu)") {
+            const auto list = answer.value<QDBusArgument>();
+            list.beginArray();
+            while (!list.atEnd()) {
+                uint time = 0, state = 0;
+                double value = 0;
+                list.beginStructure();
+                list >> time >> value >> state;
+                list.endStructure();
+                points.append({time, value, state});
+            }
+            list.endArray();
+        }
+        then(points);
+    });
+}
+
+// UPower remembers about a week, so there is something to show from the first start on.
+void Backend::readBatteryHistory()
+{
+    m_sinceBatteryHistory.start();
+    readBatteryHealth();
+    if (m_last.batteryName.isEmpty())
+        return;
+    askUPower("rate", [this](const QList<HistoryPoint> &points) {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        m_typicalWatts = averageWatts(points, now - 7 * kDay, now, 600);
+        m_battery.expect(averageWatts(points, now - 600, now, 60));
+        describeBattery();
+        Q_EMIT sampled();
+    });
+    askUPower("charge", [this](const QList<HistoryPoint> &points) {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        m_batteryHistory["now"] = now;
+        m_batteryHistory["day"] = pointsToVariant(cropped(points, now - kDay, now));
+        m_batteryHistory["week"] = pointsToVariant(cropped(points, now - 7 * kDay, now));
+        Q_EMIT batteryHistoryChanged();
+    });
+}
+
+void Backend::readBatteryHealth()
+{
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(daemonCall("BatteryHealth")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<QString> reply = *w;
+        w->deleteLater();
+        if (reply.isError())
+            return;
+        QVariantList days;
+        for (const QJsonValue &v : QJsonDocument::fromJson(reply.value().toUtf8()).array())
+            days.append(QVariantMap{{"t", QDate::fromString(v["day"].toString(), Qt::ISODate).startOfDay().toSecsSinceEpoch()},
+                                    {"v", v["percent"].toDouble()}});
+        m_batteryHistory["health"] = days;
+        Q_EMIT batteryHistoryChanged();
+    });
 }
 
 void Backend::readMemory()
@@ -595,6 +703,8 @@ void Backend::refreshService()
             saveSettings(m_settingsPath, m_settings);
             Q_EMIT settingsChanged();
         }
+        if (running && !m_serviceRunning)
+            readBatteryHealth();
         if (running && !m_serviceRunning)
             m_sendTimer.start(); // hand over choices made while the service was not running
         if (running != m_serviceRunning || status != m_service) {

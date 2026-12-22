@@ -29,6 +29,9 @@ is "manual mode" "$(cat $H/pwm1_enable)" 1
 is "fan 1 speed" "$(cat $H/pwm1)" 141
 is "fan 2 speed" "$(cat $H/pwm2)" 154
 is "rejects junk" "$(call ApplySettings 'junk')" "('settings are not valid JSON',)"
+is "no health without a reading" "$(call BatteryHealth)" "('[]',)"
+echo 52500000 >$(dirname $C)/energy_full; echo 70000000 >$(dirname $C)/energy_full_design; sleep 2.3
+is "notes the battery health" "$(call BatteryHealth)" "('[{\"day\":\"$(date +%F)\",\"percent\":75}]',)"
 is "refuses an unknown fan mode" "$(call SetFanMode warp)" "('unknown fan mode',)"
 call SetFanMode max >/dev/null; is "changes only the fan mode" "$(cat $H/pwm1_enable) $(grep -c '"fixedRpm1": 3200' $R/state.json)" "0 1"
 call SetFanMode fixed >/dev/null; is "and back" "$(cat $H/pwm1_enable) $(cat $H/pwm1)" "1 141"

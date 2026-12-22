@@ -12,7 +12,7 @@ qt_add_qml_module(victusui
     qml/MemoryPage.qml qml/GamesPage.qml qml/PowerPage.qml qml/DriversPage.qml qml/SettingsPage.qml
     qml/PageFrame.qml qml/Columns.qml qml/Stack.qml qml/Scroller.qml qml/Txt.qml qml/Icon.qml qml/Notice.qml qml/Panel.qml qml/Tip.qml
     qml/Segmented.qml qml/Toggle.qml qml/Stepper.qml qml/SettingRow.qml qml/ChargeSettings.qml
-    qml/FanDial.qml qml/Sparkline.qml qml/CurveEditor.qml qml/Meter.qml qml/Fact.qml
+    qml/FanDial.qml qml/Sparkline.qml qml/TimeChart.qml qml/CurveEditor.qml qml/Meter.qml qml/Fact.qml
     qml/KeyboardPreview.qml qml/ColorPicker.qml qml/TextButton.qml qml/CheckMark.qml)
 target_include_directories(victusui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(victusui PUBLIC victuscore Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg)

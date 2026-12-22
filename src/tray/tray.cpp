@@ -184,6 +184,8 @@ void Tray::applyProfile(int index)
 void Tray::refresh()
 {
     m_now = m_telemetry.read();
+    m_battery.read(m_now, m_sinceRead.isValid() ? m_sinceRead.elapsed() / 1000.0 : 0);
+    m_sinceRead.start();
     const int pause = m_now.plugged.value_or(true) ? kPluggedMs : kBatteryMs;
     if (m_timer.interval() != pause || !m_timer.isActive())
         m_timer.start(pause);
@@ -227,6 +229,14 @@ void Tray::draw()
     if (m_now.fan1Rpm && m_now.fan2Rpm)
         tip += *m_now.fan1Rpm + *m_now.fan2Rpm == 0 ? QStringLiteral("Fanlar duruyor")
                                                     : QString("Fanlar %1 / %2 devir").arg(*m_now.fan1Rpm).arg(*m_now.fan2Rpm);
+    if (m_now.batteryPercent) {
+        QString line = QString("Pil %%1").arg(*m_now.batteryPercent);
+        const int stop = m_settings.chargeLimitEnabled ? m_settings.chargeStop : 100;
+        if (const auto minutes = m_battery.minutes(stop))
+            line += m_battery.discharging() ? QString(", yaklaşık %1 kaldı").arg(durationText(*minutes))
+                                            : QString(", yaklaşık %1 sonra %%2").arg(durationText(*minutes)).arg(stop);
+        tip += line;
+    }
     if (power.contains(m_now.powerProfile))
         tip += power[m_now.powerProfile] + " modu" + (fans.contains(m_fanMode) ? ", fanlar " + fans[m_fanMode] : "");
     if (const QString text = tip.join("\n"); text != m_icon.toolTip())

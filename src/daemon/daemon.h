@@ -6,6 +6,7 @@
 #include "powerlimit.h"
 #include "telemetry.h"
 
+#include <QDate>
 #include <QDBusContext>
 #include <QDBusServiceWatcher>
 #include <QElapsedTimer>
@@ -26,6 +27,7 @@ public:
         bool authorize = true;
         QString nvidiaSmi; // empty: leave the graphics card alone
         QString powerSavePath() const;
+        QString healthPath() const;
     };
     explicit Daemon(Options o);
     void start();
@@ -41,6 +43,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString SetGameFans(const QString &mode);
     // Empties the disk cache. Loses nothing: unwritten data stays.
     Q_SCRIPTABLE QString DropCaches();
+    // [{ day, percent }], one entry for each day the computer was on.
+    Q_SCRIPTABLE QString BatteryHealth();
     void onPrepareForSleep(bool goingToSleep);
 
 private:
@@ -50,6 +54,7 @@ private:
     void limitGpu(bool asleep);
     void applyCharge(const Snapshot &s);
     void lightKeyboard(const Snapshot &s);
+    void noteHealth(const Snapshot &s);
     int effectColor();
     QString problem() const;
     bool callerMayChange();
@@ -68,6 +73,7 @@ private:
     bool m_chargePaused = false;
     std::optional<bool> m_plugged;
     int m_sinceChargeCheck = 0;
+    QDate m_healthDay;
     KeyboardLight m_keyboard;
     LightEffect m_effect;
     QString m_effectName = QStringLiteral("none");

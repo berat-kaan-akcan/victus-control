@@ -49,6 +49,20 @@ private slots:
         QTRY_COMPARE(fanFile(), "0");
         QTRY_VERIFY(t.toolTip().endsWith("fanlar tam hızda"));
     }
+    void tellsTheRemainingTime() {
+        const QString battery = "sys/class/power_supply/BAT1/";
+        for (const auto &[name, text] : {std::pair("type", "Battery"), {"capacity", "60"}, {"status", "Discharging"}, {"power_now", "10000000"},
+                                         {"energy_now", "30000000"}, {"energy_full", "50000000"}, {"energy_full_design", "70000000"}})
+            m_root.write(battery + name, text);
+        Tray t(m_root.path());
+        QVERIFY2(t.toolTip().contains("\nPil %60, yaklaşık 3 sa kaldı\n"), qPrintable(t.toolTip()));
+        m_root.write(battery + "status", "Charging");
+        t.refresh();
+        QVERIFY2(t.toolTip().contains("\nPil %60, yaklaşık 1 sa sonra %80\n"), qPrintable(t.toolTip()));
+        m_root.write(battery + "status", "Not charging");
+        t.refresh();
+        QVERIFY2(t.toolTip().contains("\nPil %60\n"), qPrintable(t.toolTip()));
+    }
     void switchesProfiles() {
         // "Ders" without the power mode, which this bus has no service for.
         m_root.write("config/victus-kontrol/settings.json",
