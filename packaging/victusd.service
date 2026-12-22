@@ -1,0 +1,23 @@
+[Unit]
+Description=Victus Kontrol fan service
+ConditionPathExists=/sys/devices/platform/hp-wmi
+
+[Service]
+Type=notify
+BusName=org.victuskontrol.Daemon
+ExecStart=/usr/lib/victus-kontrol/victusd
+ExecStopPost=/usr/lib/victus-kontrol/victusd --failsafe
+Restart=on-failure
+RestartSec=2
+WatchdogSec=20
+StateDirectory=victus-kontrol
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

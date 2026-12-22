@@ -1,0 +1,38 @@
+#!/bin/bash
+# Runs the real daemon against a fake hardware tree on a private session bus.
+# Usage: dbus-run-session -- test_daemon.sh <victusd>
+set -u
+D=$1; R=$(mktemp -d); H=$R/sys/class/hwmon/hwmon4; fails=0
+trap 'kill $PID 2>/dev/null; rm -rf "$R"' EXIT
+mkdir -p $H $R/sys/class/hwmon/hwmon7 $R/sys/class/dmi/id
+echo 8BBE >$R/sys/class/dmi/id/board_name
+echo hp >$H/name; echo 2 >$H/pwm1_enable; echo 96 >$H/pwm1; echo 96 >$H/pwm2
+T=$R/sys/class/hwmon/hwmon7; echo coretemp >$T/name; echo "Package id 0" >$T/temp1_label; echo 50000 >$T/temp1_input
+call() { gdbus call --session --dest org.victuskontrol.Daemon --object-path /org/victuskontrol/Daemon --method org.victuskontrol.Daemon1."$@"; }
+is() { if [ "$2" == "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', want '$3'"; fails=1; fi; }
+run() { $D --session --root $R --state $R/state.json & PID=$!; gdbus wait --session --timeout 5 org.victuskontrol.Daemon; }
+
+run
+is "starts on auto" "$(cat $H/pwm1_enable)" 2
+is "accepts fixed speed" "$(call ApplySettings '{"fanMode":"fixed","fixedRpm1":3200,"fixedRpm2":3500,"fanFailsafe":"max"}')" "('',)"
+is "manual mode" "$(cat $H/pwm1_enable)" 1
+is "fan 1 speed" "$(cat $H/pwm1)" 141
+is "fan 2 speed" "$(cat $H/pwm2)" 154
+is "rejects junk" "$(call ApplySettings 'junk')" "('settings are not valid JSON',)"
+echo 96000 >$T/temp1_input; sleep 2.3
+is "overheat forces max" "$(cat $H/pwm1_enable)" 0
+echo 50000 >$T/temp1_input; sleep 2.3
+is "back to manual when cool" "$(cat $H/pwm1_enable)" 1
+mv $T/temp1_input $T/gone; sleep 2.3
+is "lost sensor means auto" "$(cat $H/pwm1_enable)" 2
+mv $T/gone $T/temp1_input; sleep 2.3
+kill -TERM $PID; wait $PID
+is "clean stop returns to auto" "$(cat $H/pwm1_enable)" 2
+run; sleep 0.3
+is "remembers settings" "$(cat $H/pwm1_enable)" 1
+kill -KILL $PID; wait $PID 2>/dev/null
+SERVICE_RESULT=signal $D --failsafe --root $R --state $R/state.json
+is "crash uses the chosen failsafe" "$(cat $H/pwm1_enable)" 0
+SERVICE_RESULT=success $D --failsafe --root $R --state $R/state.json
+is "normal stop is always auto" "$(cat $H/pwm1_enable)" 2
+exit $fails

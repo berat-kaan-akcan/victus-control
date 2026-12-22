@@ -1,0 +1,18 @@
+#pragma once
+#include <QList>
+#include <QString>
+#include <optional>
+
+struct MemInfo {
+    qint64 totalMb = 0, availableMb = 0, swapUsedMb = 0;
+};
+
+struct AppMemory {
+    QString name;
+    qint64 ramMb = 0, swapMb = 0;
+};
+
+std::optional<MemInfo> readMemInfo(const QString &root);
+QString appNameFromUnit(const QString &unit);
+// Desktop applications of one user, largest RAM + swap first.
+QList<AppMemory> readApps(const QString &root, uint uid);

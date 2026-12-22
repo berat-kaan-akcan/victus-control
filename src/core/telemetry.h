@@ -1,0 +1,41 @@
+#pragma once
+#include <QByteArray>
+#include <QElapsedTimer>
+#include <QString>
+#include <optional>
+
+struct Snapshot {
+    std::optional<double> cpuTemp, cpuWatts, cpuUsage, nvmeTemp, batteryHealth;
+    std::optional<int> fan1Rpm, fan2Rpm, batteryPercent, muxMode;
+    std::optional<bool> plugged; // a charger (barrel or USB-C) is supplying power
+    QString batteryStatus, powerProfile, boardName;
+    bool gpuAsleep = false;
+};
+
+struct GpuReading {
+    std::optional<double> temp, watts;
+    std::optional<int> util, mhz;
+    std::optional<qint64> memUsed, memTotal;
+};
+
+// Reads sensors below `root` ("/" on a real machine). Never writes.
+class Telemetry {
+public:
+    explicit Telemetry(QString root = QStringLiteral("/"));
+    Snapshot read();
+    // True only when an NVIDIA GPU is present and runtime-suspended.
+    bool gpuAsleep() const;
+    QString powerProfile() const;
+
+private:
+    QString m_root;
+    std::optional<quint64> m_lastEnergy;
+    QElapsedTimer m_energyClock;
+    quint64 m_cpuBusy = 0, m_cpuTotal = 0;
+};
+
+// Expects: temperature.gpu,power.draw,utilization.gpu,clocks.gr,memory.used,memory.total
+GpuReading parseNvidiaSmi(const QByteArray &csv);
+// How long to wait before asking nvidia-smi again; asking too often keeps an idle GPU awake.
+int gpuPollIntervalMs(const GpuReading &last, int idleMs = 30000);
+std::optional<double> wattsFromEnergy(quint64 prevUj, quint64 nowUj, quint64 maxUj, double seconds);

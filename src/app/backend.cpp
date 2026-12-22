@@ -1,0 +1,354 @@
+#include "backend.h"
+#include "sourcemodes.h"
+
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QFile>
+#include <QJsonDocument>
+#include <QGuiApplication>
+#include <QJsonObject>
+#include <QScreen>
+#include <QStandardPaths>
+#include <QSysInfo>
+#include <unistd.h>
+
+namespace {
+
+constexpr int kSampleMs = 2000;
+constexpr int kHistory = 60;
+const QString kService = QStringLiteral("org.victuskontrol.Daemon");
+
+QDBusMessage daemonCall(const QString &method)
+{
+    return QDBusMessage::createMethodCall(kService, "/org/victuskontrol/Daemon", "org.victuskontrol.Daemon1", method);
+}
+
+template<typename T>
+void put(QVariantMap &m, const char *key, const std::optional<T> &v)
+{
+    if (v)
+        m.insert(QString::fromLatin1(key), QVariant::fromValue(*v));
+}
+
+template<typename T>
+void remember(QVariantList &history, const std::optional<T> &v)
+{
+    history.append(v ? QVariant(double(*v)) : QVariant());
+    if (history.size() > kHistory)
+        history.removeFirst();
+}
+
+QString readLine(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readLine()).trimmed() : QString();
+}
+
+QVariantList curveToVariant(const QList<CurvePoint> &c)
+{
+    QVariantList out;
+    for (const CurvePoint &p : c)
+        out.append(QVariantMap{{"temp", p.temp}, {"percent", p.percent}});
+    return out;
+}
+
+} // namespace
+
+Backend::Backend(QObject *parent)
+    : QObject(parent)
+    , m_settingsPath(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+                     + "/victus-kontrol/settings.json")
+{
+    m_settings = loadSettings(m_settingsPath);
+    if (!QStandardPaths::findExecutable("kwriteconfig6").isEmpty())
+        m_powerdevilrc = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/powerdevilrc";
+    m_timer.setInterval(kSampleMs);
+    connect(&m_timer, &QTimer::timeout, this, &Backend::sample);
+    connect(&m_smi, &QProcess::finished, this, [this](int code) {
+        m_gpu = code == 0 ? parseNvidiaSmi(m_smi.readAllStandardOutput()) : GpuReading();
+    });
+    // Dragging a control produces many changes; send only the last one.
+    m_sendTimer.setSingleShot(true);
+    m_sendTimer.setInterval(200);
+    connect(&m_sendTimer, &QTimer::timeout, this, &Backend::sendSettings);
+    readVersions();
+    setActive(true);
+}
+
+void Backend::setActive(bool on)
+{
+    if (on == m_timer.isActive())
+        return;
+    if (on) {
+        sample();
+        m_timer.start();
+    } else {
+        m_timer.stop();
+    }
+    Q_EMIT activeChanged();
+}
+
+void Backend::pollGpu()
+{
+    if (m_smi.state() != QProcess::NotRunning)
+        return;
+    if (m_sinceGpuPoll.isValid() && m_sinceGpuPoll.elapsed() < gpuPollIntervalMs(m_gpu))
+        return;
+    m_sinceGpuPoll.start();
+    m_smi.start("nvidia-smi", {"--query-gpu=temperature.gpu,power.draw,utilization.gpu,clocks.gr,"
+                               "memory.used,memory.total",
+                               "--format=csv,noheader,nounits"});
+}
+
+void Backend::sample()
+{
+    const Snapshot s = m_telemetry.read();
+    if (s.gpuAsleep) {
+        m_gpu = GpuReading();
+        m_sinceGpuPoll.invalidate(); // measure right away once something wakes it
+    } else {
+        pollGpu();
+    }
+
+    m_now.clear();
+    put(m_now, "cpuTemp", s.cpuTemp);
+    put(m_now, "cpuWatts", s.cpuWatts);
+    put(m_now, "cpuUsage", s.cpuUsage);
+    put(m_now, "plugged", s.plugged);
+    put(m_now, "nvmeTemp", s.nvmeTemp);
+    put(m_now, "fan1", s.fan1Rpm);
+    put(m_now, "fan2", s.fan2Rpm);
+    put(m_now, "batteryPercent", s.batteryPercent);
+    put(m_now, "batteryHealth", s.batteryHealth);
+    put(m_now, "gpuTemp", m_gpu.temp);
+    put(m_now, "gpuWatts", m_gpu.watts);
+    put(m_now, "gpuUtil", m_gpu.util);
+    put(m_now, "gpuMhz", m_gpu.mhz);
+    put(m_now, "gpuMemUsed", m_gpu.memUsed);
+    put(m_now, "gpuMemTotal", m_gpu.memTotal);
+    m_now["gpuAsleep"] = s.gpuAsleep;
+    m_now["batteryStatus"] = s.batteryStatus;
+    m_now["powerProfile"] = s.powerProfile;
+    m_now["supported"] = s.boardName == "8BBE";
+
+    if (const auto mem = readMemInfo("/")) {
+        m_now["memTotal"] = mem->totalMb;
+        m_now["memUsed"] = mem->totalMb - mem->availableMb;
+        m_now["swapUsed"] = mem->swapUsedMb;
+    }
+    m_apps.clear();
+    for (const AppMemory &a : readApps("/", getuid())) {
+        if (m_apps.size() == 12)
+            break;
+        m_apps.append(QVariantMap{{"name", a.name}, {"ram", a.ramMb}, {"swap", a.swapMb}});
+    }
+
+    refreshService();
+    readModes(); // System Settings can change these too
+    remember(m_cpuHistory, s.cpuTemp);
+    remember(m_gpuHistory, m_gpu.temp);
+    Q_EMIT sampled();
+}
+
+void Backend::readVersions()
+{
+    m_versions["kernel"] = QSysInfo::kernelVersion();
+    m_versions["nvidia"] = readLine("/sys/module/nvidia/version");
+    m_versions["bios"] = readLine("/sys/class/dmi/id/bios_version");
+    m_versions["biosDate"] = readLine("/sys/class/dmi/id/bios_date");
+    m_versions["model"] = readLine("/sys/class/dmi/id/product_name");
+    auto *pacman = new QProcess(this);
+    connect(pacman, &QProcess::finished, this, [this, pacman] {
+        m_versions["mesa"] = QString::fromUtf8(pacman->readAllStandardOutput()).section(' ', 1).trimmed();
+        pacman->deleteLater();
+        Q_EMIT versionsChanged();
+    });
+    pacman->start("pacman", {"-Q", "mesa"});
+}
+
+QVariantMap Backend::settings() const
+{
+    const Settings &s = m_settings;
+    return {
+        {"chargeLimitEnabled", s.chargeLimitEnabled},
+        {"chargeStop", s.chargeStop},
+        {"chargeStart", s.chargeStart},
+        {"chargeFallback", s.chargeFallback},
+        {"fanFailsafe", s.fanFailsafe},
+        {"fanMode", s.fanMode},
+        {"fixedRpm1", s.fixedRpm1},
+        {"fixedRpm2", s.fixedRpm2},
+        {"linkFans", s.linkFans},
+        {"fanUnit", s.fanUnit},
+        {"cpuMaxTemp", s.cpuMaxTemp},
+        {"gpuMaxTemp", s.gpuMaxTemp},
+        {"memoryPressureAction", s.memoryPressureAction},
+        {"showDropCaches", s.showDropCaches},
+        {"updateMode", s.updateMode},
+        {"fanCurve1", curveToVariant(s.fanCurve1)},
+        {"fanCurve2", curveToVariant(s.fanCurve2)},
+    };
+}
+
+void Backend::set(const QString &key, const QVariant &value)
+{
+    Settings s = m_settings;
+    if (key == "chargeLimitEnabled") s.chargeLimitEnabled = value.toBool();
+    else if (key == "chargeStop") s.chargeStop = value.toInt();
+    else if (key == "chargeStart") s.chargeStart = value.toInt();
+    else if (key == "chargeFallback") s.chargeFallback = value.toString();
+    else if (key == "fanFailsafe") s.fanFailsafe = value.toString();
+    else if (key == "fanMode") s.fanMode = value.toString();
+    else if (key == "linkFans") s.linkFans = value.toBool();
+    else if (key == "fanUnit") s.fanUnit = value.toString();
+    else if (key == "cpuMaxTemp") s.cpuMaxTemp = value.toInt();
+    else if (key == "gpuMaxTemp") s.gpuMaxTemp = value.toInt();
+    else if (key == "memoryPressureAction") s.memoryPressureAction = value.toString();
+    else if (key == "showDropCaches") s.showDropCaches = value.toBool();
+    else if (key == "updateMode") s.updateMode = value.toString();
+    else {
+        qWarning("Unknown setting: %s", qPrintable(key));
+        return;
+    }
+    store(s);
+}
+
+void Backend::setFixedRpm(int fan, int rpm)
+{
+    Settings s = m_settings;
+    if (fan == 1 || s.linkFans)
+        s.fixedRpm1 = rpm;
+    if (fan == 2 || s.linkFans)
+        s.fixedRpm2 = rpm;
+    store(s);
+}
+
+void Backend::setCurvePoint(int fan, int index, int percent)
+{
+    Settings s = m_settings;
+    QList<CurvePoint> &c = fan == 2 ? s.fanCurve2 : s.fanCurve1;
+    if (index < 0 || index >= c.size())
+        return;
+    c[index].percent = percent;
+    store(s);
+}
+
+void Backend::store(const Settings &s)
+{
+    m_settings = sanitized(s);
+    m_saveError = saveSettings(m_settingsPath, m_settings)
+        ? QString() : tr("Ayarlar kaydedilemedi: %1").arg(m_settingsPath);
+    Q_EMIT settingsChanged();
+    if (m_serviceRunning)
+        m_sendTimer.start();
+}
+
+int Backend::refreshRate() const
+{
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    return screen ? qRound(screen->refreshRate()) : 0;
+}
+
+void Backend::setError(const QString &e)
+{
+    if (e == m_error)
+        return;
+    m_error = e;
+    Q_EMIT errorChanged();
+}
+
+void Backend::sendSettings()
+{
+    QDBusMessage call = daemonCall("ApplySettings");
+    call << QString::fromUtf8(settingsToJson(m_settings));
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<QString> reply = *w;
+        const QString problem = reply.isError() ? reply.error().message() : reply.value();
+        setError(problem.isEmpty() ? QString() : tr("Fan ayarı uygulanamadı: %1").arg(problem));
+        w->deleteLater();
+        refreshService();
+    });
+}
+
+void Backend::refreshService()
+{
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(daemonCall("Status")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<QString> reply = *w;
+        w->deleteLater();
+        const bool running = !reply.isError();
+        const QVariantMap status = running
+            ? QJsonDocument::fromJson(reply.value().toUtf8()).object().toVariantMap() : QVariantMap();
+        // The service is the truth: opening the window must never change what the fans do.
+        if (running && !m_serviceRunning && status["fanMode"].toString() != m_settings.fanMode) {
+            m_settings.fanMode = status["fanMode"].toString();
+            m_settings = sanitized(m_settings);
+            Q_EMIT settingsChanged();
+        }
+        if (running != m_serviceRunning || status != m_service) {
+            m_serviceRunning = running;
+            m_service = status;
+            Q_EMIT serviceChanged();
+        }
+    });
+}
+
+void Backend::readModes()
+{
+    if (m_powerdevilrc.isEmpty())
+        return;
+    const SourceModes m = readSourceModes(m_powerdevilrc);
+    const QVariantMap map{{"plugged", m.plugged}, {"battery", m.battery}, {"slowScreen", m.slowScreenOnBattery}};
+    if (map == m_sourceModes)
+        return;
+    m_sourceModes = map;
+    Q_EMIT sourceModesChanged();
+}
+
+void Backend::setSourceMode(const QString &source, const QString &mode)
+{
+    finishModeChange(writeSourceMode(m_powerdevilrc, source, mode));
+}
+
+void Backend::setSlowScreenOnBattery(bool on)
+{
+    finishModeChange(writeSlowScreenOnBattery(m_powerdevilrc, on));
+}
+
+void Backend::finishModeChange(const QString &problem)
+{
+    m_sourceModes.clear(); // force an update, so a control never shows a value that was not stored
+    readModes();
+    if (!problem.isEmpty()) {
+        setError(tr("Mod ayarı kaydedilemedi: %1").arg(problem));
+        return;
+    }
+    setError({});
+    // Make KDE read the file again and apply it to the current power source.
+    for (const char *method : {"reparseConfiguration", "refreshStatus"})
+        QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(
+            "org.kde.Solid.PowerManagement", "/org/kde/Solid/PowerManagement",
+            "org.kde.Solid.PowerManagement", QString::fromLatin1(method)));
+}
+
+void Backend::setPowerProfile(const QString &profile)
+{
+    // power-profiles-daemon owns the profile, so the desktop's own menu stays in step.
+    QDBusMessage call = QDBusMessage::createMethodCall("org.freedesktop.UPower.PowerProfiles",
+        "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.DBus.Properties", "Set");
+    call << "org.freedesktop.UPower.PowerProfiles" << "ActiveProfile"
+         << QVariant::fromValue(QDBusVariant(profile == "low-power" ? QStringLiteral("power-saver") : profile));
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<> reply = *w;
+        setError(reply.isError() ? tr("Mod değiştirilemedi: %1").arg(reply.error().message()) : QString());
+        w->deleteLater();
+        m_now["powerProfile"] = m_telemetry.powerProfile();
+        Q_EMIT sampled();
+    });
+}

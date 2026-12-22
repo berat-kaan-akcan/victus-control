@@ -1,0 +1,98 @@
+#pragma once
+#include "memory.h"
+#include "settings.h"
+#include "telemetry.h"
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QProcess>
+#include <QTimer>
+#include <QVariantMap>
+#include <qqmlintegration.h>
+
+// Bridges the core library, the fan service and the system power profile to QML.
+class Backend : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    // A missing reading is absent from the map, so QML sees `undefined` and shows a dash.
+    Q_PROPERTY(QVariantMap now READ now NOTIFY sampled)
+    Q_PROPERTY(QVariantList cpuTempHistory READ cpuTempHistory NOTIFY sampled)
+    Q_PROPERTY(QVariantList gpuTempHistory READ gpuTempHistory NOTIFY sampled)
+    Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
+    Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap versions READ versions NOTIFY versionsChanged)
+    // Is the fan service running, and what is it doing right now?
+    Q_PROPERTY(bool serviceRunning READ serviceRunning NOTIFY serviceChanged)
+    Q_PROPERTY(QVariantMap service READ service NOTIFY serviceChanged)
+    // low-power | balanced | performance, as the system reports it
+    Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY sampled)
+    // { plugged, battery }: what KDE switches to when the charger comes and goes. Empty without KDE.
+    Q_PROPERTY(QVariantMap sourceModes READ sourceModes NOTIFY sourceModesChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(int refreshRate READ refreshRate NOTIFY sampled)
+    Q_PROPERTY(QString saveError READ saveError NOTIFY settingsChanged)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
+
+public:
+    explicit Backend(QObject *parent = nullptr);
+
+    QVariantMap now() const { return m_now; }
+    QVariantList cpuTempHistory() const { return m_cpuHistory; }
+    QVariantList gpuTempHistory() const { return m_gpuHistory; }
+    QVariantList apps() const { return m_apps; }
+    QVariantMap settings() const;
+    QVariantMap versions() const { return m_versions; }
+    QString saveError() const { return m_saveError; }
+    bool active() const { return m_timer.isActive(); }
+    void setActive(bool on);
+
+    Q_INVOKABLE void set(const QString &key, const QVariant &value);
+    bool serviceRunning() const { return m_serviceRunning; }
+    QVariantMap service() const { return m_service; }
+    QString powerProfile() const { return m_now["powerProfile"].toString(); }
+    int refreshRate() const;
+    QString error() const { return m_error; }
+
+    QVariantMap sourceModes() const { return m_sourceModes; }
+
+    Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
+    Q_INVOKABLE void setSlowScreenOnBattery(bool on);
+    Q_INVOKABLE void setPowerProfile(const QString &profile);
+    Q_INVOKABLE void setFixedRpm(int fan, int rpm);
+    Q_INVOKABLE void setCurvePoint(int fan, int index, int percent);
+
+Q_SIGNALS:
+    void sampled();
+    void settingsChanged();
+    void versionsChanged();
+    void activeChanged();
+    void serviceChanged();
+    void errorChanged();
+    void sourceModesChanged();
+
+private:
+    void sample();
+    void pollGpu();
+    void readVersions();
+    void store(const Settings &s);
+    void sendSettings();
+    void refreshService();
+    void readModes();
+    void finishModeChange(const QString &problem);
+    void setError(const QString &e);
+
+    Telemetry m_telemetry;
+    Settings m_settings;
+    QString m_settingsPath, m_saveError;
+    QTimer m_timer, m_sendTimer;
+    bool m_serviceRunning = false;
+    QVariantMap m_service;
+    QString m_error, m_powerdevilrc;
+    QVariantMap m_sourceModes;
+    QProcess m_smi;
+    QElapsedTimer m_sinceGpuPoll;
+    GpuReading m_gpu;
+    QVariantMap m_now, m_versions;
+    QVariantList m_cpuHistory, m_gpuHistory, m_apps;
+};

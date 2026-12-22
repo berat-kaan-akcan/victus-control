@@ -1,0 +1,22 @@
+pkgname=victus-kontrol
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Fan control and monitoring for the HP Victus 16-r0xxx"
+arch=(x86_64)
+license=(GPL-2.0-or-later OFL-1.1)
+depends=(qt6-base qt6-declarative qt6-svg polkit systemd-libs)
+optdepends=("kconfig: power mode per power source (KDE Plasma)"
+            "kscreen: 60 Hz on battery (KDE Plasma)"
+            "nvidia-utils: graphics card readings")
+makedepends=(cmake)
+options=(!debug)
+install=victus-kontrol.install
+
+build() {
+  cmake -S "$startdir/.." -B "$srcdir/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build "$srcdir/build"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

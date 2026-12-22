@@ -1,0 +1,95 @@
+#include "fixture.h"
+#include "settings.h"
+
+class TestSettings : public QObject {
+    Q_OBJECT
+private slots:
+    void defaultsMatchSpec() {
+        const Settings s;
+        QVERIFY(s.chargeLimitEnabled);
+        QCOMPARE(s.chargeStop, 80);
+        QCOMPARE(s.chargeStart, 75);
+        QCOMPARE(s.chargeFallback, "notify");
+        QCOMPARE(s.fanFailsafe, "auto");
+        QCOMPARE(s.fanMode, "auto");
+        QCOMPARE(s.cpuMaxTemp, 95);
+        QCOMPARE(s.gpuMaxTemp, 87);
+        QCOMPARE(s.memoryPressureAction, "notify");
+        QVERIFY(!s.showDropCaches);
+        QCOMPARE(s.updateMode, "full");
+        QCOMPARE(sanitized(s), s);
+    }
+    void clampsOutOfRange() {
+        Settings s;
+        s.cpuMaxTemp = 120;
+        s.gpuMaxTemp = 20;
+        s.chargeStop = 10;
+        s.fanFailsafe = "off";
+        s.fixedRpm1 = 0;
+        s.fixedRpm2 = 9000;
+        const Settings c = sanitized(s);
+        QCOMPARE(c.cpuMaxTemp, 95);
+        QCOMPARE(c.gpuMaxTemp, 70);
+        QCOMPARE(c.chargeStop, 60);
+        QCOMPARE(c.fanFailsafe, "auto");
+        QCOMPARE(c.fixedRpm1, 2000);
+        QCOMPARE(c.fixedRpm2, 5800);
+    }
+    void startStaysBelowStop() {
+        Settings s;
+        s.chargeStop = 80;
+        s.chargeStart = 90;
+        QCOMPARE(sanitized(s).chargeStart, 78);
+        s.chargeStart = 10;
+        QCOMPARE(sanitized(s).chargeStart, 60);
+    }
+    void corruptFileGivesDefaults() {
+        FakeRoot r;
+        QCOMPARE(loadSettings(r.path() + "/none.json"), Settings());
+        r.write("bad.json", "{\"cpuMaxTemp\": 9");
+        QCOMPARE(loadSettings(r.path() + "/bad.json"), Settings());
+        r.write("types.json", "{\"cpuMaxTemp\": \"hot\", \"fanCurve1\": 5, \"gpuMaxTemp\": 80}");
+        const Settings s = loadSettings(r.path() + "/types.json");
+        QCOMPARE(s.cpuMaxTemp, 95);
+        QCOMPARE(s.gpuMaxTemp, 80);
+        QCOMPARE(s.fanCurve1, Settings().fanCurve1);
+    }
+    void curveFloor() {
+        Settings s;
+        s.fanCurve1 = {{40, 0}, {55, 10}, {65, 20}, {75, 25}, {85, 30}, {95, 35}};
+        const auto c = sanitized(s).fanCurve1;
+        for (const auto &p : c)
+            if (p.temp >= 70)
+                QVERIFY(p.percent >= 40);
+        QCOMPARE(c[0].percent, 0);
+    }
+    void curveIsMonotonic() {
+        Settings s;
+        s.fanCurve2 = {{85, 50}, {40, 60}, {55, 20}, {65, 45}, {75, 300}, {95, 10}};
+        const auto c = sanitized(s).fanCurve2;
+        for (int i = 1; i < c.size(); ++i) {
+            QVERIFY(c[i].temp > c[i - 1].temp);
+            QVERIFY(c[i].percent >= c[i - 1].percent);
+            QVERIFY(c[i].percent <= 100);
+        }
+    }
+    void roundTrip() {
+        FakeRoot r;
+        Settings s;
+        s.chargeStop = 70;
+        s.chargeStart = 60;
+        s.showDropCaches = true;
+        s.updateMode = "selected";
+        s.fanMode = "fixed";
+        s.fixedRpm1 = 3400;
+        s.linkFans = false;
+        s.fanUnit = "percent";
+        s.fanCurve1[2].percent = 44;
+        const QString p = r.path() + "/new/dir/settings.json";
+        QVERIFY(saveSettings(p, s));
+        QCOMPARE(loadSettings(p), sanitized(s));
+        QCOMPARE(loadSettings(p).fanCurve1[2].percent, 44);
+    }
+};
+QTEST_GUILESS_MAIN(TestSettings)
+#include "test_settings.moc"

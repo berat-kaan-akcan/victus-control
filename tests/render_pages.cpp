@@ -1,0 +1,143 @@
+#include "backend.h"
+#include "ui.h"
+
+#include <QGuiApplication>
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QStandardPaths>
+#include <QTest>
+#include <QtQml/QQmlExtensionPlugin>
+
+Q_IMPORT_QML_PLUGIN(VictusKontrolPlugin)
+
+static int warnings = 0;
+
+static QQuickItem *findItem(QQuickItem *from, const QString &name)
+{
+    if (from->objectName() == name)
+        return from;
+    for (QQuickItem *child : from->childItems())
+        if (QQuickItem *hit = findItem(child, name))
+            return hit;
+    return nullptr;
+}
+
+// Drags the handle of the first dial from its place to the 12 o'clock position (2900 rpm).
+static bool dialWorks(QQuickWindow *window, Backend *backend)
+{
+    QQuickItem *dial = findItem(window->contentItem(), "dial1");
+    QQuickItem *handle = dial ? findItem(dial, "dialHandle") : nullptr;
+    if (!handle)
+        return false;
+    const QPoint from = handle->mapToScene({handle->width() / 2, handle->height() / 2}).toPoint();
+    const QPoint top = dial->mapToScene({dial->width() / 2, 14}).toPoint();
+    QTest::mousePress(window, Qt::LeftButton, {}, from);
+    QTest::mouseMove(window, (from + top) / 2);
+    QTest::mouseMove(window, top);
+    QTest::mouseRelease(window, Qt::LeftButton, {}, top);
+    const QVariantMap s = backend->settings();
+    fprintf(stderr, "dial drag: %d / %d\n", s["fixedRpm1"].toInt(), s["fixedRpm2"].toInt());
+    return s["fixedRpm1"].toInt() == 2900 && s["fixedRpm2"].toInt() == 2900; // linked fans move together
+}
+
+static int curvePercent(Backend *b, int index)
+{
+    return b->settings()["fanCurve1"].toList().at(index).toMap()["percent"].toInt();
+}
+
+// Scrolls the page until the item is inside the window, as a person would.
+static void reveal(QQuickWindow *window, QQuickItem *item)
+{
+    for (QQuickItem *p = item->parentItem(); p; p = p->parentItem()) {
+        if (!p->property("contentY").isValid())
+            continue;
+        const double y = item->mapToScene({0, item->height() / 2}).y();
+        if (y > window->height() - 60 || y < 60)
+            p->setProperty("contentY", p->property("contentY").toDouble() + y - window->height() / 2.0);
+    }
+    QTest::qWait(50);
+}
+
+// Drags the 70 °C point to the bottom; it must follow the mouse but stop at the 40 % floor.
+static bool dragWorks(QQuickWindow *window, Backend *backend)
+{
+    QQuickItem *point = findItem(window->contentItem(), "curvePoint3");
+    if (!point)
+        return false;
+    reveal(window, point);
+    const int before = curvePercent(backend, 3);
+    const QPoint start = point->mapToScene({point->width() / 2, point->height() / 2}).toPoint();
+    QTest::mousePress(window, Qt::LeftButton, {}, start);
+    QTest::mouseMove(window, start - QPoint(0, 40));
+    const int raised = curvePercent(backend, 3);
+    QTest::mouseMove(window, start + QPoint(0, 400));
+    QTest::mouseRelease(window, Qt::LeftButton, {}, start + QPoint(0, 400));
+    const int lowered = curvePercent(backend, 3);
+    fprintf(stderr, "curve drag: %d -> %d -> %d\n", before, raised, lowered);
+    return raised > before && lowered == 40;
+}
+
+// Usage: render_pages <output dir> [width height]
+int main(int argc, char **argv)
+{
+    QStandardPaths::setTestModeEnabled(true); // never touch the user's real settings
+    QGuiApplication app(argc, argv);
+    setupUi(app);
+    const QDir out(argc > 1 ? argv[1] : ".");
+
+    QQmlApplicationEngine engine;
+    QObject::connect(&engine, &QQmlEngine::warnings, [](const QList<QQmlError> &list) {
+        for (const QQmlError &e : list) {
+            ++warnings;
+            fprintf(stderr, "%s\n", qPrintable(e.toString()));
+        }
+    });
+    engine.loadFromModule("VictusKontrol", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 2;
+    auto *backend = engine.singletonInstance<Backend *>("VictusKontrol", "Backend");
+    QFile::remove(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/victus-kontrol/settings.json");
+    QFile modes(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/powerdevilrc");
+    if (modes.open(QIODevice::WriteOnly))
+        modes.write("[AC][Performance]\nPowerProfile=performance\n[Battery][Performance]\nPowerProfile=power-saver\n"
+                    "[Battery][RunScript]\nProfileLoadCommand=kscreen-doctor output.eDP-1.mode.1920x1080@60\n");
+    modes.close();
+    backend->set("fanMode", "curve");
+    for (int i = 0; i < 6; ++i)
+        backend->setCurvePoint(1, i, QList{0, 20, 35, 50, 75, 100}[i]);
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    window->resize(argc > 3 ? atoi(argv[2]) : 1000, argc > 3 ? atoi(argv[3]) : 680);
+
+    for (const char *page : {"OverviewPage", "FansPage", "KeyboardPage", "BatteryPage", "MemoryPage",
+                             "GpuPage", "DriversPage", "SettingsPage"}) {
+        QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
+        QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
+        const QImage img = window->grabWindow();
+        if (img.isNull() || !img.save(out.filePath(QString::fromLatin1(page) + ".png")))
+            return 3;
+        if (QByteArray(page) == "FansPage") {
+            if (!dragWorks(window, backend))
+                return 4;
+            backend->setFixedRpm(1, 3600);
+            backend->set("fanMode", "fixed");
+            QTest::qWait(700);
+            window->grabWindow().save(out.filePath("FansPage-fixed.png"));
+            if (!dialWorks(window, backend))
+                return 5;
+        }
+    }
+    // Re-selecting the current power mode must succeed and change nothing.
+    const QString profile = backend->powerProfile();
+    backend->setPowerProfile(profile);
+    QTest::qWait(500);
+    fprintf(stderr, "power mode: %s -> %s %s\n", qPrintable(profile), qPrintable(backend->powerProfile()),
+            qPrintable(backend->error()));
+    if (backend->powerProfile() != profile || !backend->error().isEmpty())
+        return 6;
+    fprintf(stderr, "QML warnings: %d\n", warnings);
+    return warnings ? 1 : 0;
+}

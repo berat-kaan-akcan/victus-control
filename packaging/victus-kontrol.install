@@ -1,0 +1,11 @@
+post_install() {
+  systemctl daemon-reload
+  systemctl enable --now victusd.service
+}
+post_upgrade() {
+  systemctl daemon-reload
+  systemctl restart victusd.service
+}
+pre_remove() {
+  systemctl disable --now victusd.service
+}

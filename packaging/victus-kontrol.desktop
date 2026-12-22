@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Victus Kontrol
+Comment=Fan, sıcaklık, pil ve bellek denetimi
+Exec=victus-kontrol
+Icon=victus-kontrol
+Categories=System;
+Keywords=fan;sıcaklık;pil;ram;victus;hp;
