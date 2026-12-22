@@ -71,6 +71,8 @@ Bu modelde BIOS işlemciye 115 W izin veriyor, bu yüzden tam yükte 97 °C'ye �
 | 35 W | 72 °C | %14 |
 | 25 W | 61 °C | %28 |
 
+Sıcaklıklar fanlar dönerken ölçüldü. Yük başladığında fanlar duruyorsa işlemci 45 W'ta da önce 90 °C'yi biraz geçer, fanlar hızlanınca yaklaşık bir dakikada 83 °C'ye iner.
+
 NVIDIA bu kartta watt sınırına izin vermediği için ekran kartının en yüksek hızı (MHz) sınırlanır. Servis durunca iki sınır da kalkar.
 
 ![Güç sayfası](docs/gorseller/guc.png)
