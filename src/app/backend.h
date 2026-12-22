@@ -1,5 +1,6 @@
 #pragma once
 #include "battery.h"
+#include "intelapps.h"
 #include "lighteffect.h"
 #include "memory.h"
 #include "settings.h"
@@ -28,6 +29,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap batteryHistory READ batteryHistory NOTIFY batteryHistoryChanged)
     // Who wakes the graphics card, as the service saw it. Only read when somebody asks for it.
     Q_PROPERTY(QVariantMap gpuUse READ gpuUse NOTIFY gpuUseChanged)
+    // [{ id, name, restart }]: start with the Intel card only. restart: runs now, but was started before that.
+    Q_PROPERTY(QVariantList intelApps READ intelApps NOTIFY gpuUseChanged)
     Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     // Index of the profile that matches everything right now, or -1.
@@ -57,6 +60,8 @@ public:
     QVariantList gpuTempHistory() const { return m_gpuHistory; }
     QVariantMap gpuUse() const { return m_gpuUse; }
     Q_INVOKABLE void refreshGpuUse();
+    QVariantList intelApps() const { return m_intelList; }
+    Q_INVOKABLE void useIntel(const QString &id, bool on);
     void readGpuUse(const QByteArray &json); // what the service answered
     QVariantMap batteryHistory() const { return m_batteryHistory; }
     QVariantList apps() const { return m_apps; }
@@ -117,6 +122,7 @@ Q_SIGNALS:
 
 private:
     void describeBattery();
+    void readIntelApps(const QVariantList &holders);
     void readBatteryHistory();
     void readBatteryHealth();
     void askUPower(const QString &kind, std::function<void(const QList<HistoryPoint> &)> then);
@@ -155,6 +161,9 @@ private:
     BatteryClock m_battery;
     std::optional<double> m_typicalWatts; // on battery, over the last week
     QVariantMap m_batteryHistory, m_gpuUse;
+    IntelApps m_intel;
+    QVariantList m_intelList;
+    QByteArray m_gpuJson;
     QElapsedTimer m_sinceSample, m_sinceBatteryHistory;
     QVariantList m_cpuHistory, m_gpuHistory, m_apps;
 };

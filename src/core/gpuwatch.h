@@ -5,12 +5,14 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <optional>
 
 class QSocketNotifier;
 
 // A process as a person would look for it: the systemd unit it runs in and its own name.
 struct GpuUser {
     QString unit, program;
+    uint uid = 0;
     bool operator==(const GpuUser &) const = default;
 };
 GpuUser processAt(const QString &root, qint64 pid);
@@ -26,7 +28,8 @@ public:
     void opened(qint64 pid, qint64 now);
     void tick(qint64 now);
     void computerWoke() { m_excused = true; } // everything wakes up with it
-    QJsonObject report(qint64 now) const;
+    // Names only programs of `viewer` and of the system; other people's are "other".
+    QJsonObject report(qint64 now, uint viewer);
     QList<GpuUser> holders() const; // have the card open right now, awake or not
 
 private:
@@ -42,6 +45,8 @@ private:
     qint64 m_candidateTime = 0;
     QList<Wakes> m_wakes;
     int m_current = -1; // who woke it this time
+    QList<GpuUser> m_holders; // a few seconds old at most, however often somebody asks
+    std::optional<qint64> m_holdersTime;
 };
 
 // Tells which process opens a file, without opening it.

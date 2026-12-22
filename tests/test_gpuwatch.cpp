@@ -32,7 +32,7 @@ private slots:
     void findsTheCard() {
         FakeRoot r;
         QVERIFY(!GpuWatch(r.path()).present());
-        QCOMPARE(GpuWatch(r.path()).report(5)["present"].toBool(), false);
+        QCOMPARE(GpuWatch(r.path()).report(5, 1000)["present"].toBool(), false);
         card(r);
         QCOMPARE(GpuWatch(r.path()).nodes(), (QStringList{"/dev/nvidia0", "/dev/nvidiactl", "/dev/dri/card0", "/dev/dri/renderD129"}));
     }
@@ -50,7 +50,7 @@ private slots:
         w.opened(10, 131); // came later
         status(r, "active");
         w.tick(132);
-        QJsonObject o = w.report(141);
+        QJsonObject o = w.report(141, 1000);
         QCOMPARE(o["asleep"].toBool(), false);
         QCOMPARE(o["since"].toInt(), 131);
         QCOMPARE(o["awakeSeconds"].toInt(), 3480);
@@ -65,7 +65,7 @@ private slots:
         w.opened(11, 510);
         status(r, "active");
         w.tick(512);
-        first = w.report(513)["wakers"][0].toObject();
+        first = w.report(513, 1000)["wakers"][0].toObject();
         QCOMPARE(first["count"].toInt(), 2);
         QCOMPARE(first["seconds"].toInt(), 21);
         QCOMPARE(first["last"].toInt(), 512);
@@ -79,8 +79,8 @@ private slots:
         w.opened(10, 110);
         status(r, "active");
         w.tick(130); // too long after chrome
-        QCOMPARE(w.report(131)["wakers"][0]["program"].toString(), "");
-        QCOMPARE(w.report(131)["wakers"][0]["count"].toInt(), 1);
+        QCOMPARE(w.report(131, 1000)["wakers"][0]["program"].toString(), "");
+        QCOMPARE(w.report(131, 1000)["wakers"][0]["count"].toInt(), 1);
     }
     void excusesTheStartAndTheComputersOwnSleep() {
         FakeRoot r;
@@ -88,7 +88,7 @@ private slots:
         status(r, "active");
         GpuWatch w(r.path());
         w.tick(100);
-        QVERIFY(w.report(101)["wakers"].toArray().isEmpty());
+        QVERIFY(w.report(101, 1000)["wakers"].toArray().isEmpty());
         status(r, "suspended");
         w.tick(110);
         w.computerWoke();
@@ -96,10 +96,10 @@ private slots:
         w.tick(120);
         status(r, "suspended");
         w.tick(130);
-        QVERIFY(w.report(131)["wakers"].toArray().isEmpty());
+        QVERIFY(w.report(131, 1000)["wakers"].toArray().isEmpty());
         status(r, "active");
         w.tick(140);
-        QCOMPARE(w.report(141)["wakers"].toArray().size(), 1);
+        QCOMPARE(w.report(141, 1000)["wakers"].toArray().size(), 1);
     }
     void listsWhoHasItOpen() {
         FakeRoot r;
@@ -109,6 +109,25 @@ private slots:
         process(r, 13, "plasmashell", "plasma-plasmashell.service", "/dev/dri/renderD128"); // the other card
         process(r, 14, "nvidia-smi", "victusd.service", "/dev/nvidiactl"); // ourselves
         QCOMPARE(GpuWatch(r.path()).holders(), (QList<GpuUser>{{"app-com.google.Chrome-10.scope", "chrome"}}));
+    }
+    void hidesOtherPeoplesPrograms() {
+        FakeRoot r;
+        card(r);
+        process(r, 10, "chrome", "app-com.google.Chrome-10.scope", "/dev/nvidia0");
+        r.write("proc/10/status", "Name:\tchrome\nUid:\t1001\t1001\t1001\t1001\n");
+        process(r, 11, "nvidia-powerd", "x.service", "/dev/nvidia0");
+        r.write("proc/11/status", "Uid:\t0\t0\t0\t0\n");
+        GpuWatch w(r.path());
+        w.tick(100);
+        w.opened(10, 110);
+        status(r, "active");
+        w.tick(111);
+        QCOMPARE(w.report(112, 1000)["wakers"][0]["program"].toString(), "other");
+        QCOMPARE(w.report(112, 1000)["holders"].toArray().size(), 1);
+        for (uint viewer : {0u, 1001u}) {
+            QCOMPARE(w.report(112, viewer)["wakers"][0]["program"].toString(), "chrome");
+            QCOMPARE(w.report(112, viewer)["holders"].toArray().size(), 2);
+        }
     }
     void hearsAFileBeingOpened() {
         FakeRoot r;

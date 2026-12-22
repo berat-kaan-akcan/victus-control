@@ -224,6 +224,14 @@ int main(int argc, char **argv)
                 return 19;
             if (backend->gpuUse()["holders"].toList().first().toMap()["program"] != "mpv")
                 return 19; // applications come before parts of the system
+            // One click changes the entry that starts it, another takes the change back.
+            const QString copy = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/applications/test.desktop";
+            if (!copy.startsWith(qEnvironmentVariable("VICTUS_TEST_ROOT")) || !click("intel-test") || !QFile::exists(copy)
+                || backend->intelApps().size() != 1 || !findItem(window->contentItem(), "chosen-test"))
+                return 19;
+            shoot("GraphicsPage-intel");
+            if (!click("nvidia-test") || QFile::exists(copy) || !backend->intelApps().isEmpty())
+                return 19;
             show(QStringList(9, blender), QStringList(9, video)); // a long day must not make the page scroll
             shoot("GraphicsPage-long");
         }

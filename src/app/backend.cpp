@@ -91,6 +91,18 @@ QVariantList curveToVariant(const QList<CurvePoint> &c)
     return out;
 }
 
+// Where the desktop entries are: the user's own and the desktop's icons, then the system's.
+IntelApps::Places entryPlaces()
+{
+    IntelApps::Places p;
+    const QString own = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    p.own = {own + "/applications", QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)};
+    for (const QString &dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+        if (dir != own)
+            p.system += dir + "/applications";
+    return p;
+}
+
 QString shortTime(qint64 seconds)
 {
     return seconds < 60 ? QString("%1 sn").arg(std::max<qint64>(0, seconds)) : durationText(int(seconds / 60));
@@ -119,6 +131,7 @@ Backend::Backend(QObject *parent)
     : QObject(parent)
     , m_settingsPath(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
                      + "/victus-kontrol/settings.json")
+    , m_intel(entryPlaces())
 {
     m_settings = loadSettings(m_settingsPath);
     connect(this, &Backend::settingsChanged, this, &Backend::activeProfileChanged);
@@ -145,6 +158,7 @@ Backend::Backend(QObject *parent)
     switchWatcher();
     switchUnit("victus-tray.service", m_settings.trayIcon);
     readVersions();
+    m_intel.refresh();
     setActive(true);
 }
 
@@ -330,17 +344,61 @@ void Backend::refreshGpuUse()
     });
 }
 
+void Backend::readIntelApps(const QVariantList &holders)
+{
+    m_intelList.clear();
+    const QList<IntelApp> chosen = m_intel.chosen();
+    if (chosen.isEmpty())
+        return;
+    const QList<AppMemory> running = readApps("/", getuid());
+    for (const IntelApp &a : chosen) {
+        // Whoever still has the NVIDIA card open was certainly started before.
+        bool restart = std::any_of(holders.cbegin(), holders.cend(), [&](auto &h) { return appNameFromUnit(h.toMap()["unit"].toString()) == a.id; });
+        QList<QByteArray> environments;
+        for (const AppMemory &app : running) {
+            for (const QString &dir : app.dirs) {
+                if (appNameFromUnit(dir.section('/', -1)) != a.id)
+                    continue;
+                QFile processes(dir + "/cgroup.procs");
+                if (!processes.open(QIODevice::ReadOnly))
+                    continue;
+                for (const QByteArray &pid : processes.readAll().split('\n')) {
+                    QFile environment("/proc/" + pid + "/environ");
+                    if (!pid.isEmpty() && environment.open(QIODevice::ReadOnly))
+                        environments += environment.readAll();
+                }
+            }
+        }
+        restart |= IntelApps::startedBefore(environments);
+        m_intelList.append(QVariantMap{{"id", a.id}, {"name", a.name}, {"restart", restart}});
+    }
+}
+
+void Backend::useIntel(const QString &id, bool on)
+{
+    const QString problem = m_intel.choose(id, on);
+    setError(problem.isEmpty() ? QString() : tr("Ekran kartı seçimi kaydedilemedi: %1").arg(problem));
+    readGpuUse(m_gpuJson);
+}
+
 void Backend::readGpuUse(const QByteArray &json)
 {
+    m_gpuJson = json;
+    const QVariantList before = m_intelList;
     QVariantMap use = QJsonDocument::fromJson(json).object().toVariantMap();
+    readIntelApps(use["holders"].toList());
     // The service runs as root and cannot see the applications in a home directory, so names are looked up here.
-    const auto named = [](const QVariant &v) {
+    const auto named = [this](const QVariant &v) {
         QVariantMap m = v.toMap();
         const QString unit = m["unit"].toString(), program = m["program"].toString();
         const bool app = unit.startsWith("app-");
         const QString title = app ? appTitle("/", unit) : program;
         m["system"] = !app;
-        m["name"] = program.isEmpty() ? tr("Belli değil")
+        const QString id = app ? appNameFromUnit(unit) : QString();
+        const bool chosen = std::any_of(m_intelList.cbegin(), m_intelList.cend(), [&](auto &a) { return a.toMap()["id"] == id; });
+        m["intel"] = chosen;
+        m["id"] = app && (chosen || m_intel.offered(id)) ? id : QString(); // empty: cannot be changed
+        m["name"] = program.isEmpty() ? tr("Belli değil") : unit == "other" ? tr("Başka bir kullanıcının programı")
             : title.contains(program, Qt::CaseInsensitive) ? title : QString("%1 (%2)").arg(title, program);
         m["time"] = shortTime(m["seconds"].toLongLong());
         return QVariant(m);
@@ -363,7 +421,7 @@ void Backend::readGpuUse(const QByteArray &json)
         use["asleepText"] = shortTime(asleep);
         use["sinceText"] = shortTime(QDateTime::currentSecsSinceEpoch() - use["since"].toLongLong());
     }
-    if (use == m_gpuUse)
+    if (use == m_gpuUse && before == m_intelList)
         return;
     m_gpuUse = use;
     Q_EMIT gpuUseChanged();

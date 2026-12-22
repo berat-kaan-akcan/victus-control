@@ -3,7 +3,9 @@
 #include "sysfs.h"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusReply>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -283,7 +285,12 @@ QString Daemon::BatteryHealth()
 
 QString Daemon::GraphicsUse()
 {
-    QJsonObject o = m_gpuWatch.report(QDateTime::currentSecsSinceEpoch());
+    uint viewer = 0;
+    if (calledFromDBus()) {
+        const QDBusReply<uint> uid = connection().interface()->serviceUid(message().service());
+        viewer = uid.isValid() ? uid.value() : uint(-1);
+    }
+    QJsonObject o = m_gpuWatch.report(QDateTime::currentSecsSinceEpoch(), viewer);
     o["watching"] = m_opens.active();
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }

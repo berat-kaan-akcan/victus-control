@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.15.0).
+Geliştirme aşamasında (0.16.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -19,6 +19,7 @@ Geliştirme aşamasında (0.15.0).
 | Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | NVIDIA kartını hangi programın uyandırdığı ve açık tuttuğu | Çalışıyor |
+| Seçilen uygulamaların yalnızca Intel kartını kullanması | Chrome ile denendi, çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
 | Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
@@ -67,6 +68,8 @@ Doluluk geçmişi sistemin pil servisinden (UPower) gelir ve yaklaşık bir haft
 NVIDIA kartı kullanılmayınca uyur ve güç harcamaz. Bir program kartı açınca uyanır. Ekran kartı sayfası hangi programın kartı kaç kez uyandırdığını, ne kadar uyanık tuttuğunu ve şu an kimin açık tuttuğunu gösterir.
 
 `victusd` bunu çekirdeğin `fanotify` bildirimleriyle izler, karta dokunmaz, bu yüzden izlemek kartı uyandırmaz. Kart açılmadan uyanırsa (örneğin `lspci` donanımı tarayınca ya da kartı zaten açık tutan bir program iş verince) uyandıran "Belli değil" görünür. Kayıt bellekte tutulur, servis yeniden başlayınca sıfırlanır.
+
+Listedeki bir uygulamada "Intel kullansın"a basınca o uygulama yalnızca Intel sürücüleriyle başlar ve NVIDIA kartını açmaz. Bunun için uygulamanın başlatma dosyası (`.desktop`) `~/.local/share/applications` altında değiştirilir, sistemin dosyalarına dokunulmaz. "Geri al" dosyayı eski haline döndürür. Seçim, uygulama menüden, panelden ya da bir bağlantıyla yeniden açılınca geçerli olur; terminalden başlatılan programları, Flatpak uygulamalarını ve CUDA kullanımını kapsamaz. Oyunlarda kullanılmamalı.
 
 ![Ekran kartı sayfası](docs/gorseller/ekran-karti.png)
 

@@ -2,6 +2,7 @@
 
 #include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
 #include <QHash>
 #include <QRegularExpression>
 #include <algorithm>
@@ -39,12 +40,14 @@ bool isGame(const QString &id, const QStringList &categories)
 // The human-readable name from the application's .desktop file, or the id itself.
 DesktopEntry desktopEntry(const QString &root, const QString &id)
 {
+    if (id.contains(u'/')) // a unit name can hold anything once it is unescaped
+        return {id, false};
     for (const QString &dir : {root + "/usr/share/applications/",
                                root + "/var/lib/flatpak/exports/share/applications/",
                                root + QDir::homePath() + "/.local/share/flatpak/exports/share/applications/",
                                root + QDir::homePath() + "/.local/share/applications/"}) {
         QFile f(dir + id + ".desktop");
-        if (!f.open(QIODevice::ReadOnly))
+        if (!QFileInfo(f).isFile() || f.size() > (1 << 20) || !f.open(QIODevice::ReadOnly))
             continue;
         DesktopEntry entry;
         bool inEntry = false;

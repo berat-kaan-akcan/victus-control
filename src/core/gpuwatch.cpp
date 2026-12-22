@@ -4,15 +4,20 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QSocketNotifier>
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
+#include <memory>
 #include <sys/fanotify.h>
 #include <unistd.h>
 
 namespace {
+constexpr int kHoldersSeconds = 3;
+constexpr uint kFirstPerson = 1000;
 constexpr int kWakeSeconds = 5; // the card needs about one second, and we look every two
 
 QString text(const QString &path)
@@ -32,6 +37,8 @@ GpuUser processAt(const QString &root, qint64 pid)
 {
     const QString dir = root + "/proc/" + QString::number(pid);
     GpuUser u{{}, text(dir + "/comm")};
+    static const QRegularExpression uid("^Uid:\\s+(\\d+)", QRegularExpression::MultilineOption);
+    u.uid = uid.match(text(dir + "/status")).captured(1).toUInt();
     // The outermost unit below the slices: "app-org.kde.konsole-42.scope" and not a tab inside it.
     for (const QString &part : text(dir + "/cgroup").section(u':', -1).split(u'/')) {
         if (part.startsWith("user@") || !(part.endsWith(".scope") || part.endsWith(".service")))
@@ -117,9 +124,10 @@ QList<GpuUser> GpuWatch::holders() const
     const QStringList wanted = nodes();
     char target[64];
     for (const QString &pid : QDir(m_root + "/proc").entryList({"[0-9]*"}, QDir::Dirs)) {
-        const QString fds = m_root + "/proc/" + pid + "/fd";
-        for (const QString &fd : QDir(fds).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot)) {
-            const ssize_t n = readlink(QFile::encodeName(fds + '/' + fd).constData(), target, sizeof target);
+        // Reads only where each descriptor leads. Looking at the files themselves could hang on a dead network drive.
+        const std::unique_ptr<DIR, int (*)(DIR *)> fds(opendir(QFile::encodeName(m_root + "/proc/" + pid + "/fd").constData()), closedir);
+        while (const dirent *fd = fds ? readdir(fds.get()) : nullptr) {
+            const ssize_t n = readlinkat(dirfd(fds.get()), fd->d_name, target, sizeof target);
             if (n < 9 || memcmp(target, "/dev/", 5) != 0 || !wanted.contains(QString::fromLatin1(target, n)))
                 continue;
             const GpuUser user = processAt(m_root, pid.toLongLong());
@@ -131,7 +139,7 @@ QList<GpuUser> GpuWatch::holders() const
     return out;
 }
 
-QJsonObject GpuWatch::report(qint64 now) const
+QJsonObject GpuWatch::report(qint64 now, uint viewer)
 {
     if (!present())
         return {{"present", false}};
@@ -139,11 +147,20 @@ QJsonObject GpuWatch::report(qint64 now) const
     if (m_current >= 0)
         wakes[m_current].seconds += now - m_since;
     std::stable_sort(wakes.begin(), wakes.end(), [](auto &a, auto &b) { return a.count != b.count ? a.count > b.count : a.last > b.last; });
+    if (!m_holdersTime || qAbs(now - *m_holdersTime) >= kHoldersSeconds) {
+        m_holders = holders();
+        m_holdersTime = now;
+    }
+    const auto hidden = [&](const GpuUser &u) { return viewer != 0 && u.uid >= kFirstPerson && u.uid != viewer; };
+    for (Wakes &w : wakes)
+        if (hidden(w.user))
+            w.user = {"other", "other"};
     QJsonArray wakers, open;
     for (const Wakes &w : std::as_const(wakes))
         wakers.append(QJsonObject{{"unit", w.user.unit}, {"program", w.user.program}, {"count", w.count}, {"seconds", w.seconds}, {"last", w.last}});
-    for (const GpuUser &u : holders())
-        open.append(QJsonObject{{"unit", u.unit}, {"program", u.program}});
+    for (const GpuUser &u : std::as_const(m_holders))
+        if (!hidden(u))
+            open.append(QJsonObject{{"unit", u.unit}, {"program", u.program}});
     const auto seconds = [&](const char *file) { return text(m_device + "/power/" + file).toLongLong() / 1000; };
     return {{"present", true}, {"asleep", m_asleep}, {"since", m_since}, {"started", m_started},
             {"awakeSeconds", seconds("runtime_active_time")}, {"asleepSeconds", seconds("runtime_suspended_time")},
