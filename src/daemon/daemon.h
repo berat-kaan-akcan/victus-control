@@ -1,6 +1,7 @@
 #pragma once
 #include "charge.h"
 #include "fancontrol.h"
+#include "gpuwatch.h"
 #include "keyboard.h"
 #include "lighteffect.h"
 #include "powerlimit.h"
@@ -45,6 +46,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString DropCaches();
     // [{ day, percent }], one entry for each day the computer was on.
     Q_SCRIPTABLE QString BatteryHealth();
+    // Who woke the graphics card and who has it open. Asking does not wake it.
+    Q_SCRIPTABLE QString GraphicsUse();
     void onPrepareForSleep(bool goingToSleep);
 
 private:
@@ -55,6 +58,7 @@ private:
     void applyCharge(const Snapshot &s);
     void lightKeyboard(const Snapshot &s);
     void noteHealth(const Snapshot &s);
+    void watchGpu();
     int effectColor();
     QString problem() const;
     bool callerMayChange();
@@ -74,6 +78,9 @@ private:
     std::optional<bool> m_plugged;
     int m_sinceChargeCheck = 0;
     QDate m_healthDay;
+    GpuWatch m_gpuWatch;
+    OpenWatcher m_opens;
+    QElapsedTimer m_sinceWatchTry;
     KeyboardLight m_keyboard;
     LightEffect m_effect;
     QString m_effectName = QStringLiteral("none");

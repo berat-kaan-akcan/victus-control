@@ -102,6 +102,11 @@ QString appNameFromUnit(const QString &unit)
     return n;
 }
 
+QString appTitle(const QString &root, const QString &unit)
+{
+    return desktopEntry(root, appNameFromUnit(unit)).name;
+}
+
 QStringList AppMemory::units() const
 {
     QStringList out;

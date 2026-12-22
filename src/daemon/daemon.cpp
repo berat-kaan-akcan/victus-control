@@ -4,10 +4,13 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <cerrno>
+#include <cstring>
 #include <systemd/sd-daemon.h>
 
 namespace {
@@ -15,6 +18,7 @@ constexpr int kTickMs = 2000;
 constexpr int kGpuIdlePollMs = 15000; // short enough to notice a warming GPU, long enough to let it sleep
 constexpr int kGpuLimitMs = 60000; // the driver may forget the limit; long enough for the GPU to fall asleep between
 constexpr int kChargeCheckTicks = 15; // ask the firmware twice a minute whether it still agrees
+constexpr int kWatchTryMs = 60000;
 constexpr int kMaxJson = 64 * 1024;
 }
 
@@ -34,12 +38,14 @@ Daemon::Daemon(Options o)
     , m_telemetry(m_options.root)
     , m_fans(m_options.root)
     , m_charge(m_options.root)
+    , m_gpuWatch(m_options.root)
     , m_keyboard(m_options.root)
     , m_power(m_options.root, m_options.powerSavePath())
 {
     m_timer.setInterval(kTickMs);
     connect(&m_timer, &QTimer::timeout, this, &Daemon::tick);
     connect(&m_effectTimer, &QTimer::timeout, this, [this] { m_keyboard.paint(effectColor()); });
+    connect(&m_opens, &OpenWatcher::opened, this, [this](qint64 pid) { m_gpuWatch.opened(pid, QDateTime::currentSecsSinceEpoch()); });
     connect(&m_smi, &QProcess::finished, this, [this](int code) {
         m_gpu = code == 0 ? parseNvidiaSmi(m_smi.readAllStandardOutput()) : GpuReading();
     });
@@ -85,6 +91,22 @@ void Daemon::noteHealth(const Snapshot &s)
     m_healthDay = today; // also when it fails: once a day is enough to complain
     if (!recordHealth(m_options.healthPath(), {today, *s.batteryFullWh, *s.batteryDesignWh}))
         qWarning("could not write %s", qPrintable(m_options.healthPath()));
+}
+
+void Daemon::watchGpu()
+{
+    m_gpuWatch.tick(QDateTime::currentSecsSinceEpoch());
+    // Early after a start the driver may not have made its device files yet.
+    if (!m_gpuWatch.present() || m_opens.active()
+        || (m_sinceWatchTry.isValid() && m_sinceWatchTry.elapsed() < kWatchTryMs))
+        return;
+    m_sinceWatchTry.start();
+    QStringList files = m_gpuWatch.nodes();
+    if (m_options.root != "/")
+        for (QString &f : files)
+            f.prepend(m_options.root);
+    if (!m_opens.watch(files))
+        qWarning("cannot see who opens the graphics card: %s", strerror(errno));
 }
 
 int Daemon::effectColor()
@@ -164,6 +186,7 @@ void Daemon::tick()
         qWarning("fan control: %s", qPrintable(m_error));
     applyCharge(s);
     noteHealth(s);
+    watchGpu();
     lightKeyboard(s);
     m_powerError = m_power.apply(!m_settings.cpuLimit ? std::nullopt
         : std::optional(s.plugged.value_or(true) ? m_settings.cpuWatts : m_settings.cpuWattsBattery));
@@ -258,6 +281,13 @@ QString Daemon::BatteryHealth()
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }
 
+QString Daemon::GraphicsUse()
+{
+    QJsonObject o = m_gpuWatch.report(QDateTime::currentSecsSinceEpoch());
+    o["watching"] = m_opens.active();
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
 QString Daemon::Status()
 {
     return QString::fromUtf8(QJsonDocument(QJsonObject{
@@ -284,6 +314,7 @@ void Daemon::onPrepareForSleep(bool goingToSleep)
     } else {
         m_fans.forget();
         m_charge.forget();
+        m_gpuWatch.computerWoke();
         m_sinceGpuLimit.invalidate();
         start();
     }

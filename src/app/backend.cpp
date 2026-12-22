@@ -21,6 +21,7 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QThreadPool>
+#include <algorithm>
 #include <unistd.h>
 
 namespace {
@@ -88,6 +89,11 @@ QVariantList curveToVariant(const QList<CurvePoint> &c)
     for (const CurvePoint &p : c)
         out.append(QVariantMap{{"temp", p.temp}, {"percent", p.percent}});
     return out;
+}
+
+QString shortTime(qint64 seconds)
+{
+    return seconds < 60 ? QString("%1 sn").arg(std::max<qint64>(0, seconds)) : durationText(int(seconds / 60));
 }
 
 QVariantList pointsToVariant(const QList<HistoryPoint> &points)
@@ -312,6 +318,55 @@ void Backend::readBatteryHealth()
         m_batteryHistory["health"] = days;
         Q_EMIT batteryHistoryChanged();
     });
+}
+
+void Backend::refreshGpuUse()
+{
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(daemonCall("GraphicsUse")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        const QDBusPendingReply<QString> reply = *w;
+        w->deleteLater();
+        readGpuUse(reply.isError() ? QByteArray() : reply.value().toUtf8());
+    });
+}
+
+void Backend::readGpuUse(const QByteArray &json)
+{
+    QVariantMap use = QJsonDocument::fromJson(json).object().toVariantMap();
+    // The service runs as root and cannot see the applications in a home directory, so names are looked up here.
+    const auto named = [](const QVariant &v) {
+        QVariantMap m = v.toMap();
+        const QString unit = m["unit"].toString(), program = m["program"].toString();
+        const bool app = unit.startsWith("app-");
+        const QString title = app ? appTitle("/", unit) : program;
+        m["system"] = !app;
+        m["name"] = program.isEmpty() ? tr("Belli değil")
+            : title.contains(program, Qt::CaseInsensitive) ? title : QString("%1 (%2)").arg(title, program);
+        m["time"] = shortTime(m["seconds"].toLongLong());
+        return QVariant(m);
+    };
+    for (const char *list : {"wakers", "holders"}) {
+        QVariantList out;
+        for (const QVariant &v : use[list].toList())
+            out += named(v);
+        // The person's own applications first: those can be closed.
+        if (QByteArray(list) == "holders")
+            std::stable_partition(out.begin(), out.end(), [](const QVariant &v) { return !v.toMap()["system"].toBool(); });
+        if (use.contains(list))
+            use[list] = out;
+    }
+    if (use["present"].toBool()) {
+        const qint64 awake = use["awakeSeconds"].toLongLong(), asleep = use["asleepSeconds"].toLongLong();
+        if (awake + asleep > 0)
+            use["awakeShare"] = qRound(100.0 * awake / (awake + asleep));
+        use["awakeText"] = shortTime(awake);
+        use["asleepText"] = shortTime(asleep);
+        use["sinceText"] = shortTime(QDateTime::currentSecsSinceEpoch() - use["since"].toLongLong());
+    }
+    if (use == m_gpuUse)
+        return;
+    m_gpuUse = use;
+    Q_EMIT gpuUseChanged();
 }
 
 void Backend::readMemory()

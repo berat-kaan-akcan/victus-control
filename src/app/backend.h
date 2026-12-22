@@ -26,6 +26,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList gpuTempHistory READ gpuTempHistory NOTIFY sampled)
     // { now, day, week, health }: seconds, and lists of { t, v } with percentages. Empty lists when nothing is known.
     Q_PROPERTY(QVariantMap batteryHistory READ batteryHistory NOTIFY batteryHistoryChanged)
+    // Who wakes the graphics card, as the service saw it. Only read when somebody asks for it.
+    Q_PROPERTY(QVariantMap gpuUse READ gpuUse NOTIFY gpuUseChanged)
     Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     // Index of the profile that matches everything right now, or -1.
@@ -53,6 +55,9 @@ public:
     QVariantMap now() const { return m_now; }
     QVariantList cpuTempHistory() const { return m_cpuHistory; }
     QVariantList gpuTempHistory() const { return m_gpuHistory; }
+    QVariantMap gpuUse() const { return m_gpuUse; }
+    Q_INVOKABLE void refreshGpuUse();
+    void readGpuUse(const QByteArray &json); // what the service answered
     QVariantMap batteryHistory() const { return m_batteryHistory; }
     QVariantList apps() const { return m_apps; }
     void setRoot(const QString &root); // for tests: read the sensors of a pretend computer
@@ -108,6 +113,7 @@ Q_SIGNALS:
     void cleaningChanged();
     void activeProfileChanged();
     void batteryHistoryChanged();
+    void gpuUseChanged();
 
 private:
     void describeBattery();
@@ -148,7 +154,7 @@ private:
     Snapshot m_last;
     BatteryClock m_battery;
     std::optional<double> m_typicalWatts; // on battery, over the last week
-    QVariantMap m_batteryHistory;
+    QVariantMap m_batteryHistory, m_gpuUse;
     QElapsedTimer m_sinceSample, m_sinceBatteryHistory;
     QVariantList m_cpuHistory, m_gpuHistory, m_apps;
 };

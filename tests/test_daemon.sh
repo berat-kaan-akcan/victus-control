@@ -29,6 +29,7 @@ is "manual mode" "$(cat $H/pwm1_enable)" 1
 is "fan 1 speed" "$(cat $H/pwm1)" 141
 is "fan 2 speed" "$(cat $H/pwm2)" 154
 is "rejects junk" "$(call ApplySettings 'junk')" "('settings are not valid JSON',)"
+is "no graphics card" "$(call GraphicsUse | grep -o '"present":[a-z]*')" '"present":false'
 is "no health without a reading" "$(call BatteryHealth)" "('[]',)"
 echo 52500000 >$(dirname $C)/energy_full; echo 70000000 >$(dirname $C)/energy_full_design; sleep 2.3
 is "notes the battery health" "$(call BatteryHealth)" "('[{\"day\":\"$(date +%F)\",\"percent\":75}]',)"
@@ -69,7 +70,13 @@ SERVICE_RESULT=signal $D --failsafe --root $R --state $R/state.json
 is "crash uses the chosen failsafe" "$(cat $H/pwm1_enable)" 0
 SERVICE_RESULT=success $D --failsafe --root $R --state $R/state.json
 is "normal stop is always auto" "$(cat $H/pwm1_enable)" 2
+G=$R/sys/bus/pci/devices/0000:01:00.0; mkdir -p $G/power $G/drm/renderD129 $R/dev/dri $R/proc/50/fd; echo 0x10de >$G/vendor; echo 0x030000 >$G/class
+echo suspended >$G/power/runtime_status; touch $R/dev/nvidia0 $R/dev/nvidiactl $R/dev/dri/renderD129
+echo chrome >$R/proc/50/comm; echo "0::/user.slice/user@1000.service/app.slice/app-Chrome-50.scope" >$R/proc/50/cgroup; ln -s /dev/nvidia0 $R/proc/50/fd/9
 run; : >$R/smi.log
+is "sees who has the graphics card open" "$(call GraphicsUse | grep -oE '"(holders":[^]]*\]|asleep":[a-z]*|watching":[a-z]*)' | tr '\n' ' ')" '"asleep":true "holders":[{"program":"chrome","unit":"app-Chrome-50.scope"}] "watching":true '
+echo active >$G/power/runtime_status; sleep 2.3
+is "counts a wake" "$(call GraphicsUse | grep -oE '"(count":[0-9]*|asleep":[a-z]*)' | tr '\n' ' ')" '"asleep":false "count":1 '
 is "no power limit at first" "$(watts) $(cat $R/smi.log)" "115 "
 call ApplySettings '{"cpuLimit":true,"cpuWatts":45,"cpuWattsBattery":20,"gpuLimit":true,"gpuMaxMhz":1500}' >/dev/null; sleep 0.3
 is "limits both" "$(watts) $(cat $R/smi.log)" "45 -lgc 210,1500"

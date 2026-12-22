@@ -19,5 +19,7 @@ struct AppMemory {
 
 std::optional<MemInfo> readMemInfo(const QString &root);
 QString appNameFromUnit(const QString &unit);
+// The name in the application's desktop entry, or the unit's own name.
+QString appTitle(const QString &root, const QString &unit);
 // Desktop applications of one user, largest RAM + swap first.
 QList<AppMemory> readApps(const QString &root, uint uid);

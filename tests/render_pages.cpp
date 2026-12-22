@@ -154,7 +154,7 @@ int main(int argc, char **argv)
         return true;
     };
     for (const char *page : {"OverviewPage", "ProfilesPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
-                             "PowerPage", "DriversPage", "SettingsPage"}) {
+                             "PowerPage", "GraphicsPage", "DriversPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
         if (!shoot(QString::fromLatin1(page)))
@@ -202,6 +202,30 @@ int main(int argc, char **argv)
             for (const char *key : {"cpuLimit", "cpuWatts", "cpuWattsBattery", "fanMode", "keyboardOn", "keyboardBrightness", "keyboardColor"})
                 backend->set(key, before[key]);
             QTest::qWait(300);
+        }
+        if (QByteArray(page) == "GraphicsPage") {
+            const qint64 now = QDateTime::currentSecsSinceEpoch();
+            const auto user = [&](const char *unit, const char *program, int count) {
+                return QString("{\"unit\":\"%1\",\"program\":\"%2\",\"count\":%3,\"seconds\":%4,\"last\":%5}")
+                    .arg(unit, program).arg(count).arg(count * 21).arg(now - 4000 / count);
+            };
+            const auto show = [&](const QStringList &wakers, const QStringList &holders) {
+                backend->readGpuUse(QString("{\"present\":true,\"watching\":true,\"asleep\":true,\"since\":%1,\"started\":%2,\"awakeSeconds\":3480,"
+                                            "\"asleepSeconds\":82621,\"wakers\":[%3],\"holders\":[%4]}")
+                                        .arg(now - 720).arg(now - 20000).arg(wakers.join(','), holders.join(',')).toUtf8());
+                QTest::qWait(100);
+            };
+            const QString blender = user("app-test-1.scope", "blender", 14), unknown = user("", "", 3), video = user("app-mpv-7.scope", "mpv", 2);
+            show({blender, unknown, video}, {user("nvidia-powerd.service", "nvidia-powerd", 1), video});
+            shoot("GraphicsPage-list");
+            const QQuickItem *waker = findItem(window->contentItem(), "waker-blender");
+            if (!waker || waker->property("name") != "test (blender)" || waker->property("figure") != "14 kez"
+                || findItem(window->contentItem(), "wakeCount")->property("value") != "19 kez")
+                return 19;
+            if (backend->gpuUse()["holders"].toList().first().toMap()["program"] != "mpv")
+                return 19; // applications come before parts of the system
+            show(QStringList(9, blender), QStringList(9, video)); // a long day must not make the page scroll
+            shoot("GraphicsPage-long");
         }
         if (QByteArray(page) == "BatteryPage") {
             // A pretend computer: on the charger, on battery, charging.
