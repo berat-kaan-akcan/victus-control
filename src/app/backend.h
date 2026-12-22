@@ -6,6 +6,7 @@
 
 #include <QColor>
 #include <QElapsedTimer>
+#include <QFileSystemWatcher>
 #include <QObject>
 #include <QProcess>
 #include <QTimer>
@@ -23,6 +24,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList gpuTempHistory READ gpuTempHistory NOTIFY sampled)
     Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
+    // Index of the profile that matches everything right now, or -1.
+    Q_PROPERTY(int activeProfile READ activeProfile NOTIFY activeProfileChanged)
     Q_PROPERTY(QVariantMap versions READ versions NOTIFY versionsChanged)
     // Is the fan service running, and what is it doing right now?
     Q_PROPERTY(bool serviceRunning READ serviceRunning NOTIFY serviceChanged)
@@ -69,6 +72,13 @@ public:
     // The light as the service would show it, for the drawing of the keyboard.
     Q_INVOKABLE QColor keyboardColorAt(double seconds);
 
+    int activeProfile() const;
+    Q_INVOKABLE void applyProfile(int index);
+    // Changing the active profile applies the change, too.
+    Q_INVOKABLE void setProfile(int index, const QString &key, const QVariant &value);
+    Q_INVOKABLE int addProfile(); // of what is set right now
+    Q_INVOKABLE void removeProfile(int index);
+
     QVariantMap cleaning() const { return m_cleaning; }
     Q_INVOKABLE void dropCaches();
 
@@ -90,6 +100,7 @@ Q_SIGNALS:
     void sourceModesChanged();
     void gameChanged();
     void cleaningChanged();
+    void activeProfileChanged();
 
 private:
     void sample();
@@ -105,11 +116,14 @@ private:
     void switchWatcher();
     void finishModeChange(const QString &problem);
     void setError(const QString &e);
+    void endGameFans();
+    void followFile();
 
     Telemetry m_telemetry;
     Settings m_settings;
     LightEffect m_effect;
     QString m_settingsPath, m_saveError;
+    QFileSystemWatcher m_files;
     QTimer m_timer, m_sendTimer, m_limitTimer;
     bool m_serviceRunning = false;
     QVariantMap m_service, m_game, m_cleaning;

@@ -9,7 +9,7 @@ XML = f"""<node><interface name="{NAME}">
 <method name="HoldProfile"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/>
 <arg type="u" direction="out"/></method>
 <method name="ReleaseProfile"><arg type="u" direction="in"/></method>
-<signal name="ProfileReleased"><arg type="u"/></signal></interface></node>"""
+<signal name="ProfileReleased"><arg type="u"/></signal><property name="ActiveProfile" type="s" access="readwrite"/></interface></node>"""
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 cookie = 0
 
@@ -30,6 +30,12 @@ def called(_bus, _sender, _path, _interface, method, args, reply):
         reply.return_value(None)
 
 
-bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], called, None, None)
+def chosen(_bus, _sender, _path, _interface, _name, value):
+    log("profile " + value.get_string())
+    return True
+
+
+bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], called,
+                    lambda *_: GLib.Variant("s", "balanced"), chosen)
 Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.NONE, None, None)
 GLib.MainLoop().run()

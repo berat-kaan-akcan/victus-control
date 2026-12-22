@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.12.0).
+Geliştirme aşamasında (0.13.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -19,6 +19,7 @@ Geliştirme aşamasında (0.12.0).
 | Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
+| Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
@@ -44,6 +45,12 @@ Bu komut iki paketi birden kurar: uygulama (`victus-kontrol`) ve sürücüler (`
 Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir fan modu seçilene kadar fanları bilgisayarın kendisi yönetir. Tek istisna, sıcaklık sınırı aşılınca fanların tam hıza çıkmasıdır.
 
 ![Fanlar sayfası](docs/gorseller/fanlar.png)
+
+## Profiller
+
+Bir profil güç modunu, fanları, klavye ışığını ve işlemci güç sınırını tek tıkla birlikte değiştirir. Ders, Oyun ve Gece hazır gelir, içerikleri değiştirilebilir, altıya kadar profil eklenebilir. "Değiştirme" seçilen bölüm olduğu gibi kalır. Saatin yanındaki simgenin sağ tık menüsünden de geçilebilir.
+
+![Profiller sayfası](docs/gorseller/profiller.png)
 
 ## Klavye ışığı
 

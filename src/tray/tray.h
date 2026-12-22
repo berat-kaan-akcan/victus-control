@@ -1,7 +1,9 @@
 #pragma once
+#include "settings.h"
 #include "telemetry.h"
 
 #include <QFileSystemWatcher>
+#include <QDBusMessage>
 #include <QMenu>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -25,6 +27,10 @@ private:
     void readFanMode();
     void draw();
     void openApp();
+    void listProfiles();
+    void applyProfile(int index);
+    void send(const QDBusMessage &call);
+    void checkProfile();
 
     Telemetry m_telemetry;
     QMenu m_menu;
@@ -32,6 +38,7 @@ private:
     QTimer m_timer;
     QFileSystemWatcher m_files;
     Snapshot m_now;
+    Settings m_settings; // as the app stored them, with the fan mode the service really has
     QString m_fanMode, m_drawn;
-    bool m_showTemp = true;
+    QList<QAction *> m_profiles;
 };

@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "memorylimits.h"
+#include "profiles.h"
 #include "sourcemodes.h"
 
 #include <QDBusConnection>
@@ -8,7 +9,9 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QGuiApplication>
 #include <QJsonObject>
@@ -83,6 +86,15 @@ QVariantList curveToVariant(const QList<CurvePoint> &c)
     return out;
 }
 
+QVariantList profilesToVariant(const QList<Profile> &profiles)
+{
+    QVariantList out;
+    for (const Profile &p : profiles)
+        out.append(QVariantMap{{"name", p.name}, {"power", p.power}, {"fan", p.fan}, {"fanRpm", p.fanRpm}, {"light", p.light},
+                               {"brightness", p.brightness}, {"color", p.color}, {"effect", p.effect}, {"watts", p.watts}});
+    return out;
+}
+
 } // namespace
 
 Backend::Backend(QObject *parent)
@@ -91,6 +103,11 @@ Backend::Backend(QObject *parent)
                      + "/victus-kontrol/settings.json")
 {
     m_settings = loadSettings(m_settingsPath);
+    connect(this, &Backend::settingsChanged, this, &Backend::activeProfileChanged);
+    connect(this, &Backend::sampled, this, &Backend::activeProfileChanged); // the power mode may have changed
+    QDir().mkpath(QFileInfo(m_settingsPath).path());
+    m_files.addPath(QFileInfo(m_settingsPath).path());
+    connect(&m_files, &QFileSystemWatcher::directoryChanged, this, &Backend::followFile);
     if (!QStandardPaths::findExecutable("kwriteconfig6").isEmpty())
         m_powerdevilrc = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/powerdevilrc";
     m_timer.setInterval(kSampleMs);
@@ -347,6 +364,7 @@ QVariantMap Backend::settings() const
         {"gameNotify", s.gameNotify},
         {"gameApps", s.gameApps},
         {"notGames", s.notGames},
+        {"profiles", profilesToVariant(s.profiles)},
         {"fanCurve1", curveToVariant(s.fanCurve1)},
         {"fanCurve2", curveToVariant(s.fanCurve2)},
     };
@@ -399,11 +417,90 @@ void Backend::set(const QString &key, const QVariant &value)
     }
     store(s);
     // Choosing a mode by hand during a game ends the game's own one.
-    if (key == "fanMode" && !m_service["gameFans"].toString().isEmpty()) {
-        QDBusMessage call = daemonCall("SetGameFans");
-        call << QString();
-        QDBusConnection::systemBus().asyncCall(call);
+    if (key == "fanMode")
+        endGameFans();
+}
+
+void Backend::endGameFans()
+{
+    if (m_service["gameFans"].toString().isEmpty())
+        return;
+    QDBusMessage call = daemonCall("SetGameFans");
+    call << QString();
+    QDBusConnection::systemBus().asyncCall(call);
+}
+
+void Backend::followFile()
+{
+    // The icon beside the clock stores a profile it switches to. It also tells the service, so only the window has to follow.
+    if (m_sendTimer.isActive() || !QFileInfo::exists(m_settingsPath))
+        return;
+    const Settings s = loadSettings(m_settingsPath);
+    if (s == m_settings)
+        return;
+    m_settings = s;
+    Q_EMIT settingsChanged();
+}
+
+int Backend::activeProfile() const
+{
+    return ::activeProfile(m_settings, powerProfile());
+}
+
+void Backend::applyProfile(int index)
+{
+    if (index < 0 || index >= m_settings.profiles.size())
+        return;
+    const Profile p = m_settings.profiles[index];
+    store(withProfile(m_settings, p));
+    if (!p.fan.isEmpty())
+        endGameFans();
+    if (!p.power.isEmpty() && p.power != powerProfile())
+        setPowerProfile(p.power);
+}
+
+void Backend::setProfile(int index, const QString &key, const QVariant &value)
+{
+    if (index < 0 || index >= m_settings.profiles.size())
+        return;
+    const bool active = activeProfile() == index;
+    Settings s = m_settings;
+    Profile &p = s.profiles[index];
+    if (key == "name") p.name = value.toString();
+    else if (key == "power") p.power = value.toString();
+    else if (key == "fan") p.fan = value.toString();
+    else if (key == "fanRpm") p.fanRpm = value.toInt();
+    else if (key == "light") p.light = value.toString();
+    else if (key == "brightness") p.brightness = value.toInt();
+    else if (key == "color") p.color = value.toString();
+    else if (key == "effect") p.effect = value.toString();
+    else if (key == "watts") p.watts = value.toInt();
+    else {
+        qWarning("Unknown profile setting: %s", qPrintable(key));
+        return;
     }
+    store(s);
+    if (active)
+        applyProfile(index);
+}
+
+int Backend::addProfile()
+{
+    Settings s = m_settings;
+    if (s.profiles.size() >= kMaxProfiles)
+        return -1;
+    s.profiles.append(capturedProfile(tr("Profil %1").arg(s.profiles.size() + 1), s, powerProfile()));
+    store(s);
+    return m_settings.profiles.size() - 1;
+}
+
+void Backend::removeProfile(int index)
+{
+    if (index < 0 || index >= m_settings.profiles.size())
+        return;
+    Settings s = m_settings;
+    s.profiles.removeAt(index);
+    store(s);
 }
 
 void Backend::setFixedRpm(int fan, int rpm)

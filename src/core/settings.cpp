@@ -12,6 +12,8 @@
 
 namespace {
 
+const QStringList kEffects{"none", "breathe", "cycle", "temperature"};
+
 void oneOf(QString &value, const QStringList &allowed)
 {
     if (!allowed.contains(value))
@@ -51,6 +53,50 @@ void readNames(const QJsonObject &o, const char *key, QStringList &out)
         out += v.toString();
 }
 
+QString sanitizedColor(const QString &c)
+{
+    static const QRegularExpression color("\\A#[0-9a-fA-F]{6}\\z");
+    return color.match(c).hasMatch() ? c.toLower() : Settings().keyboardColor;
+}
+
+Profile sanitizedProfile(Profile p)
+{
+    p.name = p.name.simplified().left(30);
+    if (p.name.isEmpty())
+        p.name = QStringLiteral("Profil");
+    oneOf(p.power, {"", "low-power", "balanced", "performance"});
+    oneOf(p.fan, {"", "auto", "fixed", "curve", "max"});
+    oneOf(p.light, {"", "off", "on"});
+    oneOf(p.effect, kEffects);
+    p.fanRpm = std::clamp(p.fanRpm, 2000, 5800);
+    p.brightness = std::clamp(p.brightness, 10, 100);
+    p.color = sanitizedColor(p.color);
+    p.watts = p.watts > 0 ? std::clamp(p.watts, 15, 55) : std::max(p.watts, -1);
+    return p;
+}
+
+QJsonArray profilesToJson(const QList<Profile> &profiles)
+{
+    QJsonArray a;
+    for (const Profile &p : profiles)
+        a.append(QJsonObject{{"name", p.name}, {"power", p.power}, {"fan", p.fan}, {"fanRpm", p.fanRpm}, {"light", p.light},
+                             {"brightness", p.brightness}, {"color", p.color}, {"effect", p.effect}, {"watts", p.watts}});
+    return a;
+}
+
+void readProfiles(const QJsonObject &o, QList<Profile> &out)
+{
+    if (!o["profiles"].isArray())
+        return;
+    out.clear();
+    for (const QJsonValue &v : o["profiles"].toArray()) {
+        const Profile d;
+        out.append({v["name"].toString(), v["power"].toString(), v["fan"].toString(), v["fanRpm"].toInt(d.fanRpm),
+                    v["light"].toString(), v["brightness"].toInt(d.brightness), v["color"].toString(d.color),
+                    v["effect"].toString(d.effect), v["watts"].toInt(d.watts)});
+    }
+}
+
 QJsonArray curveToJson(const QList<CurvePoint> &c)
 {
     QJsonArray a;
@@ -79,9 +125,8 @@ Settings sanitized(Settings s)
     s.cpuMaxTemp = std::clamp(s.cpuMaxTemp, 80, 95);
     s.gpuMaxTemp = std::clamp(s.gpuMaxTemp, 70, 87);
     s.keyboardBrightness = std::clamp(s.keyboardBrightness, 10, 100);
-    static const QRegularExpression color("\\A#[0-9a-fA-F]{6}\\z");
-    s.keyboardColor = color.match(s.keyboardColor).hasMatch() ? s.keyboardColor.toLower() : Settings().keyboardColor;
-    oneOf(s.keyboardEffect, {"none", "breathe", "cycle", "temperature"});
+    s.keyboardColor = sanitizedColor(s.keyboardColor);
+    oneOf(s.keyboardEffect, kEffects);
     if (!QStringList{"slow", "fast"}.contains(s.keyboardSpeed))
         s.keyboardSpeed = "normal";
     oneOf(s.fanFailsafe, {"auto", "max"});
@@ -98,6 +143,9 @@ Settings sanitized(Settings s)
     oneOf(s.gameFan, {"keep", "fixed", "curve", "max"});
     s.gameApps = sanitizedNames(s.gameApps);
     s.notGames = sanitizedNames(s.notGames);
+    s.profiles = s.profiles.mid(0, kMaxProfiles);
+    for (Profile &p : s.profiles)
+        p = sanitizedProfile(p);
     s.fanCurve1 = sanitizedCurve(s.fanCurve1);
     s.fanCurve2 = sanitizedCurve(s.fanCurve2);
     return s;
@@ -147,6 +195,7 @@ Settings settingsFromJson(const QByteArray &json)
     s.gameNotify = o["gameNotify"].toBool(s.gameNotify);
     readNames(o, "gameApps", s.gameApps);
     readNames(o, "notGames", s.notGames);
+    readProfiles(o, s.profiles);
     readCurve(o, "fanCurve1", s.fanCurve1);
     readCurve(o, "fanCurve2", s.fanCurve2);
     return sanitized(s);
@@ -190,6 +239,7 @@ QByteArray settingsToJson(const Settings &in)
         {"gameNotify", s.gameNotify},
         {"gameApps", QJsonArray::fromStringList(s.gameApps)},
         {"notGames", QJsonArray::fromStringList(s.notGames)},
+        {"profiles", profilesToJson(s.profiles)},
         {"fanCurve1", curveToJson(s.fanCurve1)},
         {"fanCurve2", curveToJson(s.fanCurve2)},
     };

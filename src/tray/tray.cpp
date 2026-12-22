@@ -1,6 +1,6 @@
 #include "tray.h"
 #include "badge.h"
-#include "settings.h"
+#include "profiles.h"
 
 #include <QActionGroup>
 #include <QCoreApplication>
@@ -94,6 +94,11 @@ void Tray::choose(const QString &kind, const QString &value)
         call << kProfiles << "ActiveProfile"
              << QVariant::fromValue(QDBusVariant(value == "low-power" ? QStringLiteral("power-saver") : value));
     }
+    send(call);
+}
+
+void Tray::send(const QDBusMessage &call)
+{
     auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
     connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
         w->deleteLater();
@@ -107,10 +112,73 @@ void Tray::choose(const QString &kind, const QString &value)
 
 void Tray::readSettings()
 {
-    const Settings s = loadSettings(settingsDir() + "/settings.json");
-    if (!s.trayIcon)
+    const QString fanMode = m_settings.fanMode;
+    m_settings = loadSettings(settingsDir() + "/settings.json");
+    if (!m_fanMode.isEmpty())
+        m_settings.fanMode = fanMode;
+    if (!m_settings.trayIcon)
         QCoreApplication::quit();
-    m_showTemp = s.trayShows == "temp";
+    listProfiles();
+    if (!m_fanMode.isEmpty())
+        readFanMode(); // the app may have changed it together with the file
+}
+
+void Tray::listProfiles()
+{
+    QStringList before, now;
+    for (const QAction *a : std::as_const(m_profiles))
+        if (a->isCheckable())
+            before += a->text();
+    for (const Profile &p : std::as_const(m_settings.profiles))
+        now += QString(p.name).replace('&', "&&");
+    if (before != now) {
+        qDeleteAll(m_profiles);
+        m_profiles.clear();
+        QAction *first = m_menu.actions().value(0);
+        const auto insert = [&](QAction *a) {
+            m_menu.insertAction(first, a);
+            m_profiles.append(a);
+        };
+        if (!now.isEmpty()) {
+            insert(new QAction("Profil", &m_menu));
+            m_profiles.first()->setEnabled(false);
+        }
+        for (int i = 0; i < now.size(); ++i) {
+            auto *a = new QAction(now[i], &m_menu);
+            a->setCheckable(true);
+            a->setObjectName("profile:" + QString::number(i));
+            connect(a, &QAction::triggered, this, [this, i] { applyProfile(i); });
+            insert(a);
+        }
+        if (!now.isEmpty()) {
+            insert(new QAction(&m_menu));
+            m_profiles.last()->setSeparator(true);
+        }
+    }
+    checkProfile();
+}
+
+void Tray::checkProfile()
+{
+    const QString active = "profile:" + QString::number(activeProfile(m_settings, m_now.powerProfile));
+    for (QAction *a : std::as_const(m_profiles))
+        if (a->isCheckable())
+            a->setChecked(a->objectName() == active);
+}
+
+void Tray::applyProfile(int index)
+{
+    const Profile p = m_settings.profiles.value(index);
+    m_settings = withProfile(m_settings, p);
+    // The window follows the file.
+    if (!saveSettings(settingsDir() + "/settings.json", m_settings))
+        m_icon.showMessage("Profil kaydedilemedi", settingsDir(), QSystemTrayIcon::Warning);
+    if (!p.fan.isEmpty())
+        send(daemonCall("SetGameFans") << QString());
+    send(daemonCall("ApplySettings") << QString::fromUtf8(settingsToJson(m_settings)));
+    if (!p.power.isEmpty() && p.power != m_now.powerProfile)
+        choose("power", p.power);
+    checkProfile();
 }
 
 void Tray::refresh()
@@ -120,6 +188,7 @@ void Tray::refresh()
     if (m_timer.interval() != pause || !m_timer.isActive())
         m_timer.start(pause);
     check("power", m_now.powerProfile);
+    checkProfile();
     draw();
     readFanMode();
 }
@@ -133,6 +202,9 @@ void Tray::readFanMode()
         const QJsonObject status = reply.isError() ? QJsonObject() : QJsonDocument::fromJson(reply.value().toUtf8()).object();
         const QString game = status["gameFans"].toString();
         m_fanMode = game.isEmpty() ? status["fanMode"].toString() : game;
+        if (!status.isEmpty())
+            m_settings.fanMode = status["fanMode"].toString();
+        checkProfile();
         check("fan", m_fanMode, !m_fanMode.isEmpty());
         draw();
     });
@@ -142,10 +214,10 @@ void Tray::draw()
 {
     const auto rounded = [](std::optional<double> v) { return v ? std::optional(qRound(*v)) : std::nullopt; };
     const std::optional<int> temp = rounded(m_now.cpuTemp);
-    const QString look = m_showTemp ? QString("%1 %2").arg(temp.value_or(-1)).arg(m_now.powerProfile) : "logo";
+    const QString look = m_settings.trayShows == "temp" ? QString("%1 %2").arg(temp.value_or(-1)).arg(m_now.powerProfile) : "logo";
     if (look != m_drawn) {
         m_drawn = look;
-        m_icon.setIcon(m_showTemp ? badgeIcon(temp, m_now.powerProfile) : QIcon(QStringLiteral(":/tray/victus-kontrol.svg")));
+        m_icon.setIcon(m_settings.trayShows == "temp" ? badgeIcon(temp, m_now.powerProfile) : QIcon(QStringLiteral(":/tray/victus-kontrol.svg")));
     }
     static const QMap<QString, QString> power{{"low-power", "Sessiz"}, {"balanced", "Dengeli"}, {"performance", "Performans"}};
     static const QMap<QString, QString> fans{{"auto", "otomatik"}, {"fixed", "sabit devirde"}, {"curve", "eğriyle"}, {"max", "tam hızda"}};

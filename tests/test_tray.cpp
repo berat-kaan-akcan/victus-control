@@ -49,6 +49,33 @@ private slots:
         QTRY_COMPARE(fanFile(), "0");
         QTRY_VERIFY(t.toolTip().endsWith("fanlar tam hızda"));
     }
+    void switchesProfiles() {
+        // "Ders" without the power mode, which this bus has no service for.
+        m_root.write("config/victus-kontrol/settings.json",
+                     "{\"keyboardColor\":\"#00ff00\",\"profiles\":[{\"name\":\"A&B\",\"fan\":\"max\",\"watts\":35},{\"name\":\"Gece\",\"fan\":\"auto\",\"light\":\"off\"}]}");
+        Tray t(m_root.path());
+        const auto item = [&](const char *name) { return t.menu().findChild<QAction *>(name); };
+        QVERIFY(item("profile:0") && item("profile:1") && !item("profile:2"));
+        QCOMPARE(t.menu().actions().at(1), item("profile:0"));
+        QCOMPARE(item("profile:0")->text(), "A&&B");
+        item("profile:0")->trigger();
+        QTRY_COMPARE(fanFile(), "0");
+        item("profile:1")->trigger();
+        QTRY_COMPARE(fanFile(), "2");
+        QTRY_VERIFY(item("profile:1")->isChecked() && !item("profile:0")->isChecked());
+        QFile f(m_root.path() + "/config/victus-kontrol/settings.json");
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray stored = f.readAll();
+        QVERIFY(stored.contains("\"keyboardOn\": false") && stored.contains("#00ff00") && stored.contains("\"cpuWatts\": 35"));
+        t.menu().findChild<QAction *>("fan:max")->trigger(); // by hand: no profile matches any more
+        QTRY_COMPARE(fanFile(), "0");
+        QTRY_VERIFY(!item("profile:1")->isChecked());
+        // The app removed one.
+        m_root.write("config/victus-kontrol/settings.json", "{\"profiles\":[{\"name\":\"Tek\"}]}");
+        QFile::rename(m_root.path() + "/config/victus-kontrol/settings.json", m_root.path() + "/config/victus-kontrol/x");
+        QFile::rename(m_root.path() + "/config/victus-kontrol/x", m_root.path() + "/config/victus-kontrol/settings.json");
+        QTRY_VERIFY(item("profile:0") && item("profile:0")->text() == "Tek" && !item("profile:1"));
+    }
     void badgesLookRight() {
         const auto plate = [](std::optional<int> temp, const char *profile) {
             return badge(temp, profile, 44).toImage().pixelColor(22, 4).name();

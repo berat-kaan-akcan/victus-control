@@ -136,20 +136,73 @@ int main(int argc, char **argv)
         const double needed = view->property("contentHeight").toDouble();
         if (window->width() > 900) {
             const bool fits = needed <= view->height();
-            // The settings are the longest page and may scroll in a smaller window.
-            tooTall += !fits && (window->height() >= 760 || !name.startsWith("SettingsPage"));
+            // The two longest may scroll in a smaller window.
+            tooTall += !fits && (window->height() >= 760 || (!name.startsWith("SettingsPage") && name != "ProfilesPage-full"));
             fprintf(stderr, "%s: %s needs %.0f of %.0f\n", fits ? "fits" : "TOO TALL", qPrintable(name), needed, view->height());
         }
         const QImage img = window->grabWindow();
         return !img.isNull() && img.save(out.filePath(name + ".png"));
     };
 
-    for (const char *page : {"OverviewPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
+    const auto click = [&](const char *name) {
+        QQuickItem *item = findItem(window->contentItem(), QString::fromLatin1(name));
+        if (!item)
+            return false;
+        reveal(window, item);
+        QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+        QTest::qWait(200);
+        return true;
+    };
+    for (const char *page : {"OverviewPage", "ProfilesPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
                              "PowerPage", "DriversPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
         if (!shoot(QString::fromLatin1(page)))
             return 3;
+        if (QByteArray(page) == "ProfilesPage") {
+            const QVariantMap before = backend->settings();
+            const auto profiles = [&] { return backend->settings()["profiles"].toList(); };
+            // One click changes everything, and a change to the profile that is on works at once.
+            if (!click("profile-0") || backend->settings()["cpuWatts"] != 35 || backend->settings()["keyboardBrightness"] != 40
+                || backend->settings()["fanMode"] != "auto")
+                return 17;
+            if (!click("profile-1") || backend->settings()["keyboardColor"] != "#ff0000" || backend->settings()["fanMode"] != "curve")
+                return 17;
+            backend->setProfile(1, "power", ""); // the real power mode of this computer is none of the test's business
+            QTest::qWait(300);
+            if (!findItem(window->contentItem(), "profile-1")->property("on").toBool()) {
+                fprintf(stderr, "the chosen profile is not shown as active\n");
+                return 17;
+            }
+            shoot("ProfilesPage-chosen");
+            backend->setProfile(1, "power", "performance");
+            // The longest it can get: every choice made and the most profiles.
+            backend->setProfile(1, "fan", "fixed");
+            for (int i = 0; i < 3; ++i)
+                if (!click("addProfile"))
+                    return 17;
+            if (profiles().size() != 6)
+                return 17;
+            QTest::qWait(300);
+            shoot("ProfilesPage-full");
+            for (int i = 5; i > 2; --i) {
+                if (!click("removeProfile") || profiles().size() != i + 1 || !click("removeProfile") || profiles().size() != i)
+                    return 17;
+                if (i > 3)
+                    click(qPrintable(QString("profile-%1").arg(i - 1)));
+            }
+            // Written by the icon beside the clock: the window follows.
+            const QString file = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/victus-kontrol/settings.json";
+            QTest::qWait(400);
+            Settings s = loadSettings(file);
+            s.keyboardBrightness = 70;
+            saveSettings(file, s);
+            if (!QTest::qWaitFor([&] { return backend->settings()["keyboardBrightness"] == 70; }, 2000))
+                return 17;
+            for (const char *key : {"cpuLimit", "cpuWatts", "cpuWattsBattery", "fanMode", "keyboardOn", "keyboardBrightness", "keyboardColor"})
+                backend->set(key, before[key]);
+            QTest::qWait(300);
+        }
         if (QByteArray(page) == "KeyboardPage") {
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)
@@ -191,15 +244,6 @@ int main(int argc, char **argv)
         }
     }
     // Skipping a package and pressing the button must ask for exactly that; render.sh prints the call.
-    const auto click = [&](const char *name) {
-        QQuickItem *item = findItem(window->contentItem(), QString::fromLatin1(name));
-        if (!item)
-            return false;
-        reveal(window, item);
-        QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
-        QTest::qWait(200);
-        return true;
-    };
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("DriversPage")));
     QTest::qWait(500);
     if (engine.singletonInstance<Updater *>("VictusKontrol", "Updater")->updates().size() != 11) {

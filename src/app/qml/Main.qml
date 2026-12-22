@@ -13,7 +13,7 @@ Window {
     width: 1120
     height: 760
     minimumWidth: 480
-    minimumHeight: 480
+    minimumHeight: 520
     visible: true
     color: Theme.ink
 
@@ -41,6 +41,7 @@ Window {
                 Repeater {
                     model: [
                         { page: "OverviewPage", text: "Genel", icon: "gauge" },
+                        { page: "ProfilesPage", text: "Profiller", icon: "profiles" },
                         { page: "FansPage", text: "Fanlar", icon: "fan" },
                         { page: "GamesPage", text: "Oyun modu", icon: "game" },
                         { page: "KeyboardPage", text: "Klavye", icon: "keyboard" },

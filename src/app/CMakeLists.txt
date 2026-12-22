@@ -8,7 +8,7 @@ qt_add_qml_module(victusui
   RESOURCES fonts/Saira.ttf victus-kontrol.svg
   QML_FILES
     qml/Theme.qml qml/Main.qml
-    qml/OverviewPage.qml qml/FansPage.qml qml/KeyboardPage.qml qml/BatteryPage.qml
+    qml/OverviewPage.qml qml/ProfilesPage.qml qml/FansPage.qml qml/KeyboardPage.qml qml/BatteryPage.qml
     qml/MemoryPage.qml qml/GamesPage.qml qml/PowerPage.qml qml/DriversPage.qml qml/SettingsPage.qml
     qml/PageFrame.qml qml/Columns.qml qml/Stack.qml qml/Scroller.qml qml/Txt.qml qml/Icon.qml qml/Notice.qml qml/Panel.qml qml/Tip.qml
     qml/Segmented.qml qml/Toggle.qml qml/Stepper.qml qml/SettingRow.qml qml/ChargeSettings.qml
