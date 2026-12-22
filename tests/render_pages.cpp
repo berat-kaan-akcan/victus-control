@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "ui.h"
+#include "updater.h"
 
 #include <QGuiApplication>
 #include <QDir>
@@ -151,6 +152,31 @@ int main(int argc, char **argv)
                 return 5;
         }
     }
+    // Skipping a package and pressing the button must ask for exactly that; render.sh prints the call.
+    const auto click = [&](const char *name) {
+        QQuickItem *item = findItem(window->contentItem(), QString::fromLatin1(name));
+        if (!item)
+            return false;
+        reveal(window, item);
+        QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+        QTest::qWait(200);
+        return true;
+    };
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("DriversPage")));
+    QTest::qWait(500);
+    if (engine.singletonInstance<Updater *>("VictusKontrol", "Updater")->updates().size() != 11) {
+        fprintf(stderr, "opening the page did not check for updates\n");
+        return 10;
+    }
+    if (!click("installButton") || !click("firmwareButton"))
+        return 10;
+    backend->set("updateMode", "selected");
+    QTest::qWait(200);
+    if (!click("pick-mesa"))
+        return 10;
+    window->grabWindow().save(out.filePath("DriversPage-selected.png"));
+    if (!click("installButton"))
+        return 10;
     const auto limitOf = [&] { return backend->apps().value(0).toMap()["limit"].toInt(); };
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("MemoryPage")));
     QTest::qWait(300);

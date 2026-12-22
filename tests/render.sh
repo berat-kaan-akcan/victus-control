@@ -8,8 +8,17 @@ mkdir -p $H $T $B $C $L $R/sys/class/dmi/id; echo 8BBE >$R/sys/class/dmi/id/boar
 echo hp >$H/name; echo 2 >$H/pwm1_enable; echo 96 >$H/pwm1; echo 96 >$H/pwm2
 echo coretemp >$T/name; echo "Package id 0" >$T/temp1_label; echo 50000 >$T/temp1_input
 echo auto >$B/charge_mode; echo Battery >$C/type; echo 100 >$C/capacity; echo 0 >$L/brightness; echo 0 0 0 >$L/multi_intensity
+# Harmless stand-ins, so a click on "update" is recorded and not carried out.
+mkdir $R/bin; export PATH=$R/bin:$PATH CALLS=$R/calls; : >$CALLS
+fake() { printf '#!/bin/bash\n%s\n' "$2" >$R/bin/$1; chmod +x $R/bin/$1; }
+fake checkupdates 'printf "firefox 146.0-1 -> 146.0.1-1\nmesa 3:26.3.3-1 -> 3:26.3.4-1\nnvidia-utils 620.85.02-2 -> 620.91.01-1\nhaskell-isocline 1.1.0-1 -> 1.1.0-2\n%s" "$(for i in 1 2 3 4 5 6; do echo "library-$i 1.$i-1 -> 1.$i.1-1"; done)"'
+fake paru 'echo "some-tool-bin 2.0-1 -> 2.1-1"; exit 0'
+fake fwupdmgr 'echo "{\"Devices\":[{\"Name\":\"KIOXIA EXCERIA PRO SSD\",\"Version\":\"EIFA10.3\",\"Releases\":[{\"Version\":\"EIFA10.4\"}]}]}"'
+fake systemd-run 'printf "%s|" "$@" >>$CALLS; echo >>$CALLS'
+export HOME=$R/home; mkdir $HOME # settings of an earlier or parallel run must not leak in
 $D --session --root $R --state $R/state.json & PID=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Daemon
 VICTUS_TEST_BUS=$DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM=offscreen "$@"; code=$?
 echo "keyboard: $(cat $L/multi_intensity), charge: $(cat $B/charge_mode), fan mode: $(cat $H/pwm1_enable)"
+sed "s/^/ran: /" $CALLS
 exit $code

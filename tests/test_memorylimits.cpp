@@ -43,7 +43,8 @@ private slots:
         FakeRoot r;
         QVERIFY(!writeMemoryLimit(r.path(), "Nope", {}, 1024).isEmpty());
         QVERIFY(!writeMemoryLimit(r.path(), "", {"a.service"}, 1024).isEmpty());
-        QVERIFY(!writeMemoryLimit(r.path(), "a\nExecStart=x", {"a.service"}, 1024).isEmpty());
+        for (const QChar c : {u'\n', u'\r', u'\0', u'\x1b', u'\x85'})
+            QVERIFY(!writeMemoryLimit(r.path(), QString("a") + c + "ExecStart=x", {"a.service"}, 1024).isEmpty());
         QVERIFY(QDir(r.path()).isEmpty());
     }
     void compressesInProportion() {

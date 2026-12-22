@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.5.0).
+Geliştirme aşamasında (0.6.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -19,7 +19,7 @@ Geliştirme aşamasında (0.5.0).
 | Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
-| Sürücü ve güncelleme denetimi | Yapılacak |
+| Sürücü sürümleri, güncelleme denetimi, güncellemeyi terminalde başlatma | Çalışıyor |
 
 Anakart modelini öğrenmek için:
 
@@ -52,6 +52,12 @@ BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabili
 Bellek sayfasında bir uygulamaya sınır koyunca `~/.config/systemd/user` altına küçük bir ayar dosyası yazılır (`MemoryHigh`). Uygulama kapanmaz, sınırı aşan belleği sıkıştırılır. Sınır pencere kapalıyken ve uygulama yeniden açıldığında da geçerlidir. Uygulamanın birden çok penceresi ayrı süreç grubundaysa sınır her birine ayrı uygulanır.
 
 `victus-memory`, RAM sıkışınca haber veren küçük bir kullanıcı servisidir. Ayarlardan "Hiçbir şey" seçilirse çalışmaz.
+
+## Güncellemeler
+
+Sürücüler sayfası `checkupdates`, `paru` veya `yay` ve `fwupdmgr` ile bekleyen güncellemeleri gösterir. Uygulama kendisi paket kurmaz: düğme bir terminal açar, parola orada girilir. Varsa `arch-update` (`cachy-update` paketi), yoksa `sudo pacman -Syu` çalışır. Ayarlardan paketleri tek tek atlama seçeneği açılabilir, ama Arch tabanlı sistemlerde bu önerilmez.
+
+![Sürücüler sayfası](docs/gorseller/suruculer.png)
 
 ## Fan güvenliği
 

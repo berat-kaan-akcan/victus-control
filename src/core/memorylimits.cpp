@@ -55,7 +55,8 @@ QList<MemoryLimit> readMemoryLimits(const QString &unitDir)
 
 QString writeMemoryLimit(const QString &unitDir, const QString &name, const QStringList &units, int mb)
 {
-    if (name.isEmpty() || name.contains('\n'))
+    // systemd also ends lines at \r and \0, so a forged name could add directives of its own.
+    if (name.isEmpty() || std::any_of(name.cbegin(), name.cend(), [](QChar c) { return c.category() == QChar::Other_Control; }))
         return QStringLiteral("invalid name");
     QStringList dirs;
     for (const QString &dir : dropIns(unitDir)) {

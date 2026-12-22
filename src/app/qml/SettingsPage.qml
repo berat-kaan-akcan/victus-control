@@ -58,7 +58,7 @@ PageFrame {
         SettingRow {
             title: "Güncelleme biçimi"
             detail: root.s.updateMode === "selected"
-                ? "Dikkat: Arch tabanlı sistemlerde tek tek güncelleme sistemi bozabilir"
+                ? "Sürücüler sayfasında paketleri tek tek atlayabilirsin. Dikkat: bu, Arch tabanlı sistemleri bozabilir"
                 : "Bütün paketler birlikte güncellenir"
             Segmented {
                 current: root.s.updateMode
@@ -67,5 +67,5 @@ PageFrame {
             }
         }
     }
-    Notice { text: "\"RAM temizle\" düğmesi ve güncelleme ayarları kaydedilir, bu özellikler eklenince çalışmaya başlar." }
+    Notice { text: "\"RAM temizle\" düğmesi henüz eklenmedi, seçimin kaydedilir." }
 }

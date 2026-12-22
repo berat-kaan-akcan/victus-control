@@ -1,6 +1,6 @@
 pkgbase=victus-kontrol
 pkgname=(victus-kontrol victus-kontrol-dkms)
-pkgver=0.5.0
+pkgver=0.6.0
 pkgrel=1
 arch=(x86_64)
 license=(GPL-2.0-or-later)
@@ -19,7 +19,10 @@ package_victus-kontrol() {
   optdepends=("victus-kontrol-dkms: keyboard light and battery charge limit"
               "kconfig: power mode per power source (KDE Plasma)"
               "kscreen: 60 Hz on battery (KDE Plasma)"
-              "nvidia-utils: graphics card readings")
+              "nvidia-utils: graphics card readings"
+              "pacman-contrib: check for updates"
+              "cachy-update: guided full system update"
+              "fwupd: device firmware updates")
   install=victus-kontrol.install
   DESTDIR="$pkgdir" cmake --install "$srcdir/build"
 }

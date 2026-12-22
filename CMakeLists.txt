@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(victus-kontrol VERSION 0.5.0 LANGUAGES CXX)
+project(victus-kontrol VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,6 +20,7 @@ add_library(victuscore STATIC
   src/core/fancontrol.h src/core/fancontrol.cpp src/core/sysfs.h
   src/core/charge.h src/core/charge.cpp
   src/core/keyboard.h src/core/keyboard.cpp
+  src/core/updates.h src/core/updates.cpp
   src/core/sourcemodes.h src/core/sourcemodes.cpp)
 target_include_directories(victuscore PUBLIC src/core)
 target_link_libraries(victuscore PUBLIC Qt6::Core)
@@ -44,7 +45,7 @@ if(NOT BUILD_TESTING)
 endif()
 add_test(NAME daemon COMMAND dbus-run-session -- ${CMAKE_SOURCE_DIR}/tests/test_daemon.sh $<TARGET_FILE:victusd>)
 add_test(NAME memory_watch COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- ${CMAKE_SOURCE_DIR}/tests/test_memory_watch.sh $<TARGET_FILE:victus-memory>)
-foreach(name telemetry memory settings fancontrol sourcemodes charge keyboard memorylimits)
+foreach(name telemetry memory settings fancontrol sourcemodes charge keyboard memorylimits updates)
   add_executable(test_${name} tests/test_${name}.cpp tests/fixture.h)
   target_link_libraries(test_${name} PRIVATE victuscore Qt6::Test)
   add_test(NAME ${name} COMMAND test_${name})
