@@ -1,6 +1,6 @@
 pkgbase=victus-kontrol
 pkgname=(victus-kontrol victus-kontrol-dkms)
-pkgver=0.10.1
+pkgver=0.11.0
 pkgrel=1
 arch=(x86_64)
 license=(GPL-2.0-or-later)

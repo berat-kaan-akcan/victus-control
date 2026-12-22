@@ -7,7 +7,10 @@ PageFrame {
     readonly property var s: Backend.settings
     readonly property string mode: s.fanMode
     property int curveFan: 1
-    readonly property int dialSize: Math.min(mode === "curve" ? 170 : 280, (width - 64) / 2)
+    readonly property bool beside: wide && mode === "curve" // dials to the left of the curve
+    readonly property real curveSpace: space - 176
+    readonly property int dialSize: beside ? Math.max(130, Math.min(170, (curveSpace - 68) / 1.74))
+        : Math.min(mode === "curve" ? 170 : 280, (width - 64) / 2, wide ? Math.max(170, (space - 346) / 0.87) : 280)
 
     title: "Fanlar"
 
@@ -87,11 +90,44 @@ PageFrame {
             onPicked: value => Backend.setFixedRpm(fan.number, value)
         }
     }
-    RowLayout {
+    GridLayout {
+        Layout.fillWidth: root.mode === "curve"
         Layout.alignment: Qt.AlignHCenter
-        spacing: root.narrow ? 8 : 56
-        FanColumn { number: 1; label: "İşlemci fanı" }
-        FanColumn { number: 2; label: "Ekran kartı fanı" }
+        columns: root.beside ? 2 : 1
+        columnSpacing: 28
+        rowSpacing: 20
+        GridLayout {
+            Layout.alignment: Qt.AlignHCenter
+            columns: root.beside ? 1 : 2
+            columnSpacing: root.narrow ? 8 : 56
+            rowSpacing: 20
+            FanColumn { number: 1; label: "İşlemci fanı" }
+            FanColumn { number: 2; label: "Ekran kartı fanı" }
+        }
+        Panel {
+            visible: root.mode === "curve"
+            Flow {
+                Layout.fillWidth: true
+                spacing: 12
+                Segmented {
+                    current: root.curveFan
+                    options: [{ value: 1, text: "İşlemci fanı" }, { value: 2, text: "Ekran kartı fanı" }]
+                    onPicked: value => root.curveFan = value
+                }
+                Segmented {
+                    current: root.s.fanUnit
+                    options: [{ value: "rpm", text: "Devir" }, { value: "percent", text: "Yüzde" }]
+                    onPicked: value => Backend.set("fanUnit", value)
+                }
+            }
+            CurveEditor {
+                Layout.fillWidth: true
+                fan: root.curveFan
+                inRpm: root.s.fanUnit === "rpm"
+                currentTemp: Backend.now.cpuTemp
+                Layout.preferredHeight: root.wide ? Math.max(200, Math.min(340, root.curveSpace - 92)) : 300
+            }
+        }
     }
 
     Panel {
@@ -107,29 +143,6 @@ PageFrame {
         }
     }
 
-    Panel {
-        visible: root.mode === "curve"
-        Flow {
-            Layout.fillWidth: true
-            spacing: 12
-            Segmented {
-                current: root.curveFan
-                options: [{ value: 1, text: "İşlemci fanı" }, { value: 2, text: "Ekran kartı fanı" }]
-                onPicked: value => root.curveFan = value
-            }
-            Segmented {
-                current: root.s.fanUnit
-                options: [{ value: "rpm", text: "Devir" }, { value: "percent", text: "Yüzde" }]
-                onPicked: value => Backend.set("fanUnit", value)
-            }
-        }
-        CurveEditor {
-            Layout.fillWidth: true
-            fan: root.curveFan
-            inRpm: root.s.fanUnit === "rpm"
-            currentTemp: Backend.now.cpuTemp
-        }
-    }
     Txt {
         visible: root.mode === "fixed" || root.mode === "curve"
         Layout.fillWidth: true

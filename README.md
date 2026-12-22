@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.10.1).
+Geliştirme aşamasında (0.11.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 

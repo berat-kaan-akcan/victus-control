@@ -4,6 +4,7 @@ import VictusKontrol
 
 RowLayout {
     id: root
+    readonly property bool isNotice: true // lets the page count its height
     property string text
     property bool problem: false
 

@@ -53,16 +53,19 @@ static int curvePercent(Backend *b, int index)
     return b->settings()["fanCurve1"].toList().at(index).toMap()["percent"].toInt();
 }
 
-// Scrolls the page until the item is inside the window, as a person would.
+// Scrolls the lists and the page around the item until it can be seen, as a person would.
 static void reveal(QQuickWindow *window, QQuickItem *item)
 {
+    QTest::qWait(50);
     for (QQuickItem *p = item->parentItem(); p; p = p->parentItem()) {
         if (!p->property("contentY").isValid())
             continue;
-        const double y = item->mapToScene({0, item->height() / 2}).y();
-        if (y > window->height() - 60 || y < 60)
-            p->setProperty("contentY", p->property("contentY").toDouble() + y - window->height() / 2.0);
+        const double y = item->mapToItem(p, {0, item->height() / 2}).y();
+        const double end = std::max(0.0, p->property("contentHeight").toDouble() - p->height());
+        if (y < 30 || y > p->height() - 30)
+            p->setProperty("contentY", std::clamp(p->property("contentY").toDouble() + y - p->height() / 2, 0.0, end));
     }
+    Q_UNUSED(window)
     QTest::qWait(50);
 }
 
@@ -126,29 +129,27 @@ int main(int argc, char **argv)
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     window->resize(argc > 3 ? atoi(argv[2]) : 1000, argc > 3 ? atoi(argv[3]) : 680);
 
+    // Saves a picture. In a window of normal size no page may need scrolling, whatever is chosen on it.
+    int tooTall = 0;
+    const auto shoot = [&](const QString &name) {
+        const auto *view = findItem(window->contentItem(), "page")->property("item").value<QQuickItem *>();
+        const double needed = view->property("contentHeight").toDouble();
+        if (window->width() > 900) {
+            const bool fits = needed <= view->height();
+            // The settings are the longest page and may scroll in a smaller window.
+            tooTall += !fits && (window->height() >= 760 || !name.startsWith("SettingsPage"));
+            fprintf(stderr, "%s: %s needs %.0f of %.0f\n", fits ? "fits" : "TOO TALL", qPrintable(name), needed, view->height());
+        }
+        const QImage img = window->grabWindow();
+        return !img.isNull() && img.save(out.filePath(name + ".png"));
+    };
+
     for (const char *page : {"OverviewPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
                              "PowerPage", "DriversPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
-        const QImage img = window->grabWindow();
-        if (img.isNull() || !img.save(out.filePath(QString::fromLatin1(page) + ".png")))
+        if (!shoot(QString::fromLatin1(page)))
             return 3;
-        if (QByteArray(page) == "OverviewPage" && window->width() > 900) {
-            // The overview needs no scrolling, not even with the notice of a running game.
-            const QSize before = window->size();
-            for (const QSize size : {QSize(1120, 760), QSize(1000, 720)}) {
-                window->resize(size);
-                QTest::qWait(300);
-                const auto *view = findItem(window->contentItem(), "page")->property("item").value<QQuickItem *>();
-                const double needed = view->property("contentHeight").toDouble();
-                fprintf(stderr, "overview: needs %.0f of %.0f\n", needed, view->height());
-                window->grabWindow().save(out.filePath(QString("OverviewPage-%1.png").arg(size.width())));
-                if (needed > view->height())
-                    return 15;
-            }
-            window->resize(before);
-            QTest::qWait(300);
-        }
         if (QByteArray(page) == "KeyboardPage") {
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)
@@ -156,7 +157,7 @@ int main(int argc, char **argv)
             reveal(window, red);
             QTest::mouseClick(window, Qt::LeftButton, {}, red->mapToScene({20, 20}).toPoint());
             QTest::qWait(500);
-            window->grabWindow().save(out.filePath("KeyboardPage-red.png"));
+            shoot("KeyboardPage-red");
             fprintf(stderr, "swatch: %s\n", qPrintable(backend->settings()["keyboardColor"].toString()));
             if (backend->settings()["keyboardColor"].toString() != "#ff0000")
                 return 8;
@@ -169,7 +170,7 @@ int main(int argc, char **argv)
                 QTest::qWait(500);
                 if (backend->settings()["keyboardEffect"].toString() != effect)
                     return 14;
-                window->grabWindow().save(out.filePath(QString("KeyboardPage-%1.png").arg(effect)));
+                shoot(QString("KeyboardPage-%1").arg(effect));
             }
             const QQuickItem *preview = findItem(window->contentItem(), "keyboardPreview");
             const QVariant before = preview->property("light");
@@ -184,7 +185,7 @@ int main(int argc, char **argv)
             backend->setFixedRpm(1, 3600);
             backend->set("fanMode", "fixed");
             QTest::qWait(700);
-            window->grabWindow().save(out.filePath("FansPage-fixed.png"));
+            shoot("FansPage-fixed");
             if (!dialWorks(window, backend))
                 return 5;
         }
@@ -211,16 +212,20 @@ int main(int argc, char **argv)
     QTest::qWait(200);
     if (!click("pick-mesa"))
         return 10;
-    window->grabWindow().save(out.filePath("DriversPage-selected.png"));
+    QTest::qWait(100);
+shoot("DriversPage-selected");
     if (!click("installButton"))
         return 10;
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("SettingsPage")));
+    QTest::qWait(300);
+    shoot("SettingsPage-selected");
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("PowerPage")));
-    QTest::qWait(200);
+QTest::qWait(200);
     if (!click("cpuLimit") || !click("gpuLimit")
         || !QTest::qWaitFor([&] { return backend->service()["cpuLimit"] == "on" && backend->service()["gpuLimit"] == 2000; }, 4000))
         return 12;
     QTest::qWait(200);
-    window->grabWindow().save(out.filePath("PowerPage-limits.png"));
+    shoot("PowerPage-limits");
     // The icon beside the clock changes the mode behind the window's back; the window has to follow.
     QDBusMessage other = QDBusMessage::createMethodCall("org.victuskontrol.Daemon", "/org/victuskontrol/Daemon",
                                                         "org.victuskontrol.Daemon1", "SetFanMode");
@@ -240,10 +245,10 @@ int main(int argc, char **argv)
     const QString first = backend->apps().value(0).toMap()["name"].toString();
     if (!click(qPrintable("yes-" + first)) || backend->settings()["gameApps"].toStringList() != QStringList{first})
         return 11;
-    window->grabWindow().save(out.filePath("GamesPage-adding.png"));
+    shoot("GamesPage-adding");
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("FansPage")));
     QTest::qWait(300);
-    window->grabWindow().save(out.filePath("FansPage-game.png"));
+    shoot("FansPage-game");
     backend->set("fanMode", backend->settings()["fanMode"]);
     if (!QTest::qWaitFor([&] { return gameFans().isEmpty(); }, 4000))
         return 11;
@@ -266,12 +271,12 @@ int main(int argc, char **argv)
             return 9;
         QTest::qWait(150);
         if (limited)
-            window->grabWindow().save(out.filePath("MemoryPage-limit.png"));
+            shoot("MemoryPage-limit");
     }
     if (!error.isEmpty()) {
         fprintf(stderr, "error: %s\n", qPrintable(error));
         return 6;
     }
     fprintf(stderr, "QML warnings: %d\n", warnings);
-    return warnings ? 1 : 0;
+    return warnings ? 1 : tooTall ? 15 : 0;
 }

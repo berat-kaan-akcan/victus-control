@@ -18,6 +18,7 @@ PageFrame {
     }
 
     RowLayout {
+        id: facts
         Layout.fillWidth: true
         spacing: 32
         ColumnLayout {
@@ -32,6 +33,7 @@ PageFrame {
     }
     Panel {
         RowLayout {
+            id: head
             Layout.fillWidth: true
             spacing: 16
             Txt { Layout.fillWidth: true; text: "En çok yer kaplayan uygulamalar"; font.weight: Font.DemiBold }
@@ -39,73 +41,85 @@ PageFrame {
             Key { color: Theme.swap; text: "Takas" }
         }
         Txt { visible: Backend.apps.length === 0; text: "Uygulama bilgisi okunamadı."; color: Theme.muted }
-        Repeater {
-            model: Backend.apps.length // not the list itself, or every reading would replace the buttons
-            ColumnLayout {
-                id: row
-                required property int index
-                readonly property var modelData: Backend.apps[index] ?? { name: "", ram: 0, swap: 0, limit: 0 }
-                readonly property bool running: modelData.running === true
+        Scroller {
+            maxHeight: root.wide ? Math.max(160, root.space - facts.height - 66 - head.height) : Infinity
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 6
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: row.width < 420 && row.modelData.limit > 0 ? 1 : 2
-                    columnSpacing: 16
-                    rowSpacing: 6
+                columns: root.wide ? 2 : 1
+                columnSpacing: 32
+                rowSpacing: 16
+                uniformCellWidths: true
+                Repeater {
+                    model: Backend.apps.length // not the list itself, or every reading would replace the buttons
                     ColumnLayout {
+                        id: row
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        required property int index
+                        readonly property var modelData: Backend.apps[index] ?? { name: "", ram: 0, swap: 0, limit: 0 }
+                        readonly property bool running: modelData.running === true
                         Layout.fillWidth: true
-                        spacing: 2
-                        Txt { Layout.fillWidth: true; text: row.modelData.name }
-                        Txt {
+                        spacing: 6
+                        GridLayout {
                             Layout.fillWidth: true
-                            text: row.running ? Theme.size(row.modelData.ram) + " RAM, " + Theme.size(row.modelData.swap) + " takas"
-                                : "Açık değil, sınır açılınca uygulanır"
-                            size: Theme.small
-                            color: Theme.muted
+                            columns: row.width < 420 && row.modelData.limit > 0 ? 1 : 2
+                            columnSpacing: 16
+                            rowSpacing: 6
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Txt { Layout.fillWidth: true; text: row.modelData.name }
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: row.running ? Theme.size(row.modelData.ram) + " RAM, " + Theme.size(row.modelData.swap) + " takas"
+                                        : "Açık değil, sınır açılınca uygulanır"
+                                    size: Theme.small
+                                    color: Theme.muted
+                                }
+                            }
+                            RowLayout {
+                                spacing: 16
+                                Stepper {
+                                    visible: row.modelData.limit > 0
+                                    label: row.modelData.name + " RAM sınırı"
+                                    value: row.modelData.limit
+                                    from: 512
+                                    to: root.maxLimit
+                                    step: 512
+                                    format: v => Theme.gigabytes(v)
+                                    onPicked: v => Backend.setMemoryLimit(row.modelData.name, v)
+                                }
+                                TextButton {
+                                    objectName: "limit-" + row.modelData.name
+                                    visible: row.modelData.limit > 0 || row.modelData.ram + row.modelData.swap >= 200
+                                    text: row.modelData.limit > 0 ? "Kaldır" : "Sınırla"
+                                    Accessible.name: row.modelData.name + ", RAM sınırını " + (row.modelData.limit > 0 ? "kaldır" : "koy")
+                                    // Starts at today's use, so nothing slows down before a lower value is chosen.
+                                    onClicked: Backend.setMemoryLimit(row.modelData.name,
+                                        row.modelData.limit > 0 ? 0 : Math.min(root.maxLimit, Math.max(1, Math.ceil(row.modelData.ram / 512)) * 512))
+                                }
+                            }
                         }
-                    }
-                    RowLayout {
-                        spacing: 16
-                        Stepper {
-                            visible: row.modelData.limit > 0
-                            label: row.modelData.name + " RAM sınırı"
-                            value: row.modelData.limit
-                            from: 512
-                            to: root.maxLimit
-                            step: 512
-                            format: v => Theme.gigabytes(v)
-                            onPicked: v => Backend.setMemoryLimit(row.modelData.name, v)
+                        Item {
+                            id: bar
+                            visible: row.running
+                            Layout.fillWidth: true
+                            implicitHeight: 8
+                            Rectangle {
+                                id: ram
+                                width: Math.max(2, bar.width * row.modelData.ram / root.largest)
+                                height: parent.height
+                                radius: 3
+                                color: Theme.accent
+                            }
+                            Rectangle {
+                                x: ram.width + 2
+                                width: Math.max(0, Math.min(bar.width - x, bar.width * row.modelData.swap / root.largest))
+                                height: parent.height
+                                radius: 3
+                                color: Theme.swap
+                            }
                         }
-                        TextButton {
-                            objectName: "limit-" + row.modelData.name
-                            visible: row.modelData.limit > 0 || row.modelData.ram + row.modelData.swap >= 200
-                            text: row.modelData.limit > 0 ? "Kaldır" : "Sınırla"
-                            Accessible.name: row.modelData.name + ", RAM sınırını " + (row.modelData.limit > 0 ? "kaldır" : "koy")
-                            // Starts at today's use, so nothing slows down before a lower value is chosen.
-                            onClicked: Backend.setMemoryLimit(row.modelData.name,
-                                row.modelData.limit > 0 ? 0 : Math.min(root.maxLimit, Math.max(1, Math.ceil(row.modelData.ram / 512)) * 512))
-                        }
-                    }
-                }
-                Item {
-                    id: bar
-                    visible: row.running
-                    Layout.fillWidth: true
-                    implicitHeight: 8
-                    Rectangle {
-                        id: ram
-                        width: Math.max(2, bar.width * row.modelData.ram / root.largest)
-                        height: parent.height
-                        radius: 3
-                        color: Theme.accent
-                    }
-                    Rectangle {
-                        x: ram.width + 2
-                        width: Math.max(0, Math.min(bar.width - x, bar.width * row.modelData.swap / root.largest))
-                        height: parent.height
-                        radius: 3
-                        color: Theme.swap
                     }
                 }
             }

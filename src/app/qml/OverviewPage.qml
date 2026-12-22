@@ -5,22 +5,18 @@ import VictusKontrol
 PageFrame {
     id: root
     readonly property var now: Backend.now
-    readonly property bool wide: width > 780
     // The whole page fits the window without scrolling, so the dials give way first.
-    readonly property int noticeHeight: (model.visible ? model.height + 20 : 0) + (game.visible ? game.height + 20 : 0)
     readonly property int dialSize: !wide ? Math.min(210, (width - 48) / 2)
-        : Math.max(140, Math.min(210, (width - 432) / 2, (height - noticeHeight - 545) / 0.87))
+        : Math.max(140, Math.min(210, (width - 432) / 2, (space - 443) / 0.87))
 
     title: "Genel"
 
     Notice {
-        id: model
         problem: true
         text: root.now.supported === false ? "Bu bilgisayar desteklenen model değil (kart 8BBE bekleniyordu). Yalnızca ölçümler gösterilir." : ""
     }
 
     Notice {
-        id: game
         text: Backend.game.game ? "Oyun modu: " + Backend.game.game + " açık." + (Backend.game.performance ? " Oyun kapanınca önceki güç moduna dönülür." : "") : ""
     }
 
@@ -138,7 +134,6 @@ PageFrame {
         Meter { visible: reading.share >= 0; share: reading.share }
     }
     Panel {
-        padding: 16
         GridLayout {
             Layout.fillWidth: true
             columns: root.wide ? 3 : 1
@@ -167,7 +162,6 @@ PageFrame {
 
     Panel {
         visible: Backend.sourceModes.plugged !== undefined
-        padding: 16
         GridLayout {
             Layout.fillWidth: true
             columns: root.wide ? 2 : 1

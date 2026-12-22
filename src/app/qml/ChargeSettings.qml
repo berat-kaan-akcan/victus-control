@@ -1,12 +1,15 @@
 import QtQuick
+import QtQuick.Layouts
 import VictusKontrol
 
 Panel {
     id: root
     readonly property var s: Backend.settings
+    property string heading
+    Txt { Layout.fillWidth: true; visible: text.length > 0; text: root.heading; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
     SettingRow {
         title: "Şarj sınırı"
-        detail: "Pil sürekli %100'de beklemez, daha geç yıpranır. Bilgisayar kapalıyken sınır çalışmaz"
+        detail: "Pil daha geç yıpranır. Bilgisayar kapalıyken sınır çalışmaz"
         Toggle {
             checked: root.s.chargeLimitEnabled
             Accessible.name: "Şarj sınırı"

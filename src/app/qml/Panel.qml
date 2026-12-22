@@ -6,7 +6,7 @@ Rectangle {
     id: root
     default property alias content: column.data
     property alias spacing: column.spacing
-    property int padding: 20
+    property int padding: 16
 
     Layout.fillWidth: true
     implicitHeight: column.implicitHeight + 2 * padding
