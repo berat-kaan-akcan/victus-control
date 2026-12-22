@@ -12,7 +12,9 @@ struct Settings {
     bool chargeLimitEnabled = true;
     int chargeStop = 80;
     int chargeStart = 75;
-    QString chargeFallback = QStringLiteral("notify");       // notify | nothing
+    bool keyboardOn = true;
+    int keyboardBrightness = 100;                            // percent
+    QString keyboardColor = QStringLiteral("#ffffff");
     QString fanFailsafe = QStringLiteral("auto");            // auto | max
     QString fanMode = QStringLiteral("auto");                // auto | fixed | curve | max
     int fixedRpm1 = 3000;

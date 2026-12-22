@@ -177,7 +177,9 @@ QVariantMap Backend::settings() const
         {"chargeLimitEnabled", s.chargeLimitEnabled},
         {"chargeStop", s.chargeStop},
         {"chargeStart", s.chargeStart},
-        {"chargeFallback", s.chargeFallback},
+        {"keyboardOn", s.keyboardOn},
+        {"keyboardBrightness", s.keyboardBrightness},
+        {"keyboardColor", s.keyboardColor},
         {"fanFailsafe", s.fanFailsafe},
         {"fanMode", s.fanMode},
         {"fixedRpm1", s.fixedRpm1},
@@ -200,7 +202,9 @@ void Backend::set(const QString &key, const QVariant &value)
     if (key == "chargeLimitEnabled") s.chargeLimitEnabled = value.toBool();
     else if (key == "chargeStop") s.chargeStop = value.toInt();
     else if (key == "chargeStart") s.chargeStart = value.toInt();
-    else if (key == "chargeFallback") s.chargeFallback = value.toString();
+    else if (key == "keyboardOn") s.keyboardOn = value.toBool();
+    else if (key == "keyboardBrightness") s.keyboardBrightness = value.toInt();
+    else if (key == "keyboardColor") s.keyboardColor = value.toString();
     else if (key == "fanFailsafe") s.fanFailsafe = value.toString();
     else if (key == "fanMode") s.fanMode = value.toString();
     else if (key == "linkFans") s.linkFans = value.toBool();
@@ -269,7 +273,7 @@ void Backend::sendSettings()
     connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
         const QDBusPendingReply<QString> reply = *w;
         const QString problem = reply.isError() ? reply.error().message() : reply.value();
-        setError(problem.isEmpty() ? QString() : tr("Fan ayarı uygulanamadı: %1").arg(problem));
+        setError(problem.isEmpty() ? QString() : tr("Ayar uygulanamadı: %1").arg(problem));
         w->deleteLater();
         refreshService();
     });
@@ -284,11 +288,14 @@ void Backend::refreshService()
         const bool running = !reply.isError();
         const QVariantMap status = running
             ? QJsonDocument::fromJson(reply.value().toUtf8()).object().toVariantMap() : QVariantMap();
-        // The service is the truth: opening the window must never change what the fans do.
-        if (running && !m_serviceRunning && status["fanMode"].toString() != m_settings.fanMode) {
-            m_settings.fanMode = status["fanMode"].toString();
-            m_settings = sanitized(m_settings);
-            Q_EMIT settingsChanged();
+        if (running && !m_serviceRunning) {
+            // The service is the truth: opening the window must never change the fan mode.
+            if (status["fanMode"].toString() != m_settings.fanMode) {
+                m_settings.fanMode = status["fanMode"].toString();
+                m_settings = sanitized(m_settings);
+                Q_EMIT settingsChanged();
+            }
+            m_sendTimer.start(); // hand over choices made while the service was not running
         }
         if (running != m_serviceRunning || status != m_service) {
             m_serviceRunning = running;

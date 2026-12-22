@@ -65,5 +65,5 @@ PageFrame {
             }
         }
     }
-    Notice { text: "Pil, bellek ve güncelleme ayarları kaydedilir, ilgili özellikler eklenince çalışmaya başlar." }
+    Notice { text: "Bellek ve güncelleme ayarları kaydedilir, ilgili özellikler eklenince çalışmaya başlar." }
 }

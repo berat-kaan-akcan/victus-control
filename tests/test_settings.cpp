@@ -9,7 +9,9 @@ private slots:
         QVERIFY(s.chargeLimitEnabled);
         QCOMPARE(s.chargeStop, 80);
         QCOMPARE(s.chargeStart, 75);
-        QCOMPARE(s.chargeFallback, "notify");
+        QVERIFY(s.keyboardOn);
+        QCOMPARE(s.keyboardBrightness, 100);
+        QCOMPARE(s.keyboardColor, "#ffffff");
         QCOMPARE(s.fanFailsafe, "auto");
         QCOMPARE(s.fanMode, "auto");
         QCOMPARE(s.cpuMaxTemp, 95);
@@ -34,6 +36,17 @@ private slots:
         QCOMPARE(c.fanFailsafe, "auto");
         QCOMPARE(c.fixedRpm1, 2000);
         QCOMPARE(c.fixedRpm2, 5800);
+    }
+    void keyboardColorIsStrict() {
+        Settings s;
+        s.keyboardBrightness = 0;
+        for (const QString bad : {"red", "#12345", "#1234567", "#12345g", "#123456\n", ""}) {
+            s.keyboardColor = bad;
+            QCOMPARE(sanitized(s).keyboardColor, "#ffffff");
+        }
+        s.keyboardColor = "#FF8800";
+        QCOMPARE(sanitized(s).keyboardColor, "#ff8800");
+        QCOMPARE(sanitized(s).keyboardBrightness, 10);
     }
     void startStaysBelowStop() {
         Settings s;
@@ -79,6 +92,9 @@ private slots:
         s.chargeStop = 70;
         s.chargeStart = 60;
         s.showDropCaches = true;
+        s.keyboardOn = false;
+        s.keyboardBrightness = 40;
+        s.keyboardColor = "#00ff7f";
         s.updateMode = "selected";
         s.fanMode = "fixed";
         s.fixedRpm1 = 3400;

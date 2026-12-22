@@ -27,6 +27,19 @@ PageFrame {
             Meter { share: (root.now.batteryHealth ?? 0) / 100 }
         }
     }
-    Notice { text: "Şarj sınırı henüz uygulanmıyor. Seçimlerin kaydedilir. BIOS'un sınırı kabul edip etmediği pil sürücüsü eklenince belli olacak." }
+    Notice {
+        text: {
+            const s = Backend.settings, percent = root.now.batteryPercent;
+            if (!Backend.serviceRunning)
+                return "Servis çalışmıyor. Seçimlerin kaydedilir ama uygulanmaz.";
+            if (Backend.service.charge === "missing")
+                return "Pil sürücüsü yüklü değil. victus-kontrol-dkms paketini kurup bilgisayarı yeniden başlat.";
+            if (Backend.service.charge !== "paused")
+                return "";
+            if (percent > s.chargeStop)
+                return "Şarj durduruldu. Pil fişteyken boşalmaz, %" + s.chargeStop + " sınırına inmesi için bir kere fişten çekip kullan.";
+            return "Şarj durduruldu. Pil %" + s.chargeStart + " olunca yeniden başlar.";
+        }
+    }
     ChargeSettings {}
 }

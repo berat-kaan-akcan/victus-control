@@ -1,5 +1,7 @@
 #pragma once
+#include "charge.h"
 #include "fancontrol.h"
+#include "keyboard.h"
 #include "telemetry.h"
 
 #include <QDBusContext>
@@ -32,6 +34,8 @@ public Q_SLOTS:
 private:
     void tick();
     void pollGpu();
+    void applyCharge(const Snapshot &s);
+    QString problem() const;
     bool callerMayChange();
 
     Options m_options;
@@ -41,6 +45,13 @@ private:
     FanPolicy m_policy;
     FanCommand m_command;
     QString m_error;
+    ChargeDevice m_charge;
+    ChargePolicy m_chargePolicy;
+    bool m_chargePaused = false;
+    std::optional<bool> m_plugged;
+    int m_sinceChargeCheck = 0;
+    KeyboardLight m_keyboard;
+    QString m_chargeError, m_keyboardError;
     GpuReading m_gpu;
     QProcess m_smi;
     QElapsedTimer m_sinceGpuPoll;

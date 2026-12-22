@@ -1,23 +1,23 @@
 # Victus Kontrol
 
-HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri, güç modu, sıcaklıklar, bellek ve pil tek pencerede.
+HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri, şarj sınırı, klavye ışığı, güç modu, sıcaklıklar ve bellek tek pencerede.
 
 ![Genel sayfası](docs/gorseller/genel.png)
 
 ## Durum
 
-Geliştirme aşamasında (0.3.0).
+Geliştirme aşamasında (0.4.0).
 
-> **Dikkat:** Fan kontrolü şimdiye kadar yalnızca taklit donanımda sınandı, gerçek bir bilgisayarda henüz denenmedi. Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
+> **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
 | Özellik | Durum |
 | --- | --- |
 | Sıcaklık, fan devri, bellek, pil ve ekran kartı ölçümleri | Çalışıyor |
 | Sessiz, Dengeli, Performans modları | Çalışıyor |
 | Şarjda ve pilde ayrı mod, pilde 60 Hz ekran (KDE Plasma) | Hazır, fiş çekilerek henüz denenmedi |
-| Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Hazır, gerçek donanımda henüz denenmedi |
-| Klavye ışığı | Yapılacak |
-| Pil şarj sınırı | Yapılacak |
+| Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Çalışıyor, ölçülen devir seçilenden yaklaşık 100 sapabilir |
+| Klavye ışığı: açma, parlaklık, renk | Sürücü çalışıyor, renkler henüz doğrulanmadı |
+| Pil şarj sınırı | BIOS komutu kabul ediyor, şarjın durduğu henüz ölçülmedi |
 | Bellek sıkışınca uygulama sınırlama | Yapılacak |
 | Sürücü ve güncelleme denetimi | Yapılacak |
 
@@ -35,9 +35,17 @@ cd victus-control/packaging
 makepkg -si
 ```
 
+Bu komut iki paketi birden kurar: uygulama (`victus-kontrol`) ve sürücüler (`victus-kontrol-dkms`). Sürücüler için çekirdeğinin başlık paketi de gerekir, örneğin `linux-headers`. Klavye ışığı ve şarj sınırı, bilgisayar yeniden başlatılınca çalışmaya başlar.
+
 Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir fan modu seçilene kadar fanları bilgisayarın kendisi yönetir. Tek istisna, sıcaklık sınırı aşılınca fanların tam hıza çıkmasıdır.
 
 ![Fanlar sayfası](docs/gorseller/fanlar.png)
+
+![Klavye sayfası](docs/gorseller/klavye.png)
+
+## Pil sınırı
+
+BIOS yüzde olarak bir sınır tanımaz, yalnızca şarjı durdurup başlatabilir. Sınırı bu yüzden servis tutar: bilgisayar kapalıyken çalışmaz, servis durunca pil yeniden normal şarj olur.
 
 ## Fan güvenliği
 
@@ -55,6 +63,15 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+Arayüz görüntüleri taklit donanımla alınır:
+
+```sh
+cmake --build build --target render_pages
+dbus-run-session -- tests/render.sh build/src/daemon/victusd build/src/app/render_pages /tmp
+```
+
 Tasarım notları [docs](docs) klasöründe.
+
+Kaynak kodu GPL-2.0-or-later ile dağıtılır ([LICENSE](driver/LICENSE)). Klavye sürücüsü [Omen Space](https://github.com/omenspace/omen-space) projesinden alındı.
 
 Saira yazı tipi SIL Open Font License ile dağıtılır ([OFL.txt](src/app/fonts/OFL.txt)).

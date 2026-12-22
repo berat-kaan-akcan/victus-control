@@ -1,0 +1,15 @@
+#!/bin/bash
+# Renders every page against the real service on fake hardware, on a private bus.
+# Usage: dbus-run-session -- render.sh <victusd> <render_pages> <output dir> [width height]
+set -u
+D=$1; shift; R=$(mktemp -d); trap 'kill $PID 2>/dev/null; rm -rf "$R"' EXIT
+H=$R/sys/class/hwmon/hwmon4; T=$R/sys/class/hwmon/hwmon7; B=$R/sys/devices/platform/victus-battery; C=$R/sys/class/power_supply/BAT1; L=$R/sys/class/leds/hp::kbd_backlight
+mkdir -p $H $T $B $C $L $R/sys/class/dmi/id; echo 8BBE >$R/sys/class/dmi/id/board_name
+echo hp >$H/name; echo 2 >$H/pwm1_enable; echo 96 >$H/pwm1; echo 96 >$H/pwm2
+echo coretemp >$T/name; echo "Package id 0" >$T/temp1_label; echo 50000 >$T/temp1_input
+echo auto >$B/charge_mode; echo Battery >$C/type; echo 100 >$C/capacity; echo 0 >$L/brightness; echo 0 0 0 >$L/multi_intensity
+$D --session --root $R --state $R/state.json & PID=$!
+gdbus wait --session --timeout 5 org.victuskontrol.Daemon
+VICTUS_TEST_BUS=$DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM=offscreen "$@"; code=$?
+echo "keyboard: $(cat $L/multi_intensity), charge: $(cat $B/charge_mode), fan mode: $(cat $H/pwm1_enable)"
+exit $code

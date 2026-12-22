@@ -1,22 +1,36 @@
-pkgname=victus-kontrol
-pkgver=0.3.0
-pkgrel=1
-pkgdesc="Fan control and monitoring for the HP Victus 16-r0xxx"
+pkgbase=victus-kontrol
+pkgname=(victus-kontrol victus-kontrol-dkms)
+pkgver=0.4.0
+pkgrel=2
 arch=(x86_64)
-license=(GPL-2.0-or-later OFL-1.1)
-depends=(qt6-base qt6-declarative qt6-svg polkit systemd-libs)
-optdepends=("kconfig: power mode per power source (KDE Plasma)"
-            "kscreen: 60 Hz on battery (KDE Plasma)"
-            "nvidia-utils: graphics card readings")
-makedepends=(cmake)
+license=(GPL-2.0-or-later)
+makedepends=(cmake qt6-base qt6-declarative qt6-svg systemd-libs)
 options=(!debug)
-install=victus-kontrol.install
 
 build() {
   cmake -S "$startdir/.." -B "$srcdir/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
   cmake --build "$srcdir/build"
 }
 
-package() {
+package_victus-kontrol() {
+  pkgdesc="Fan, battery and keyboard light control for the HP Victus 16-r0xxx"
+  license=(GPL-2.0-or-later OFL-1.1)
+  depends=(qt6-base qt6-declarative qt6-svg polkit systemd-libs)
+  optdepends=("victus-kontrol-dkms: keyboard light and battery charge limit"
+              "kconfig: power mode per power source (KDE Plasma)"
+              "kscreen: 60 Hz on battery (KDE Plasma)"
+              "nvidia-utils: graphics card readings")
+  install=victus-kontrol.install
   DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}
+
+package_victus-kontrol-dkms() {
+  pkgdesc="Keyboard light and battery charge drivers for the HP Victus 16-r0xxx"
+  arch=(any)
+  depends=(dkms)
+  conflicts=(hp-omen-extra-dkms hp-rgb-lighting-dkms hp-wmi-fan-and-backlight-control-dkms)
+  local dest="$pkgdir/usr/src/victus-kontrol-$pkgver"
+  install -Dm644 -t "$dest" "$startdir"/../driver/{hp-omen-extra.c,victus-battery.c,Makefile,dkms.conf}
+  sed -i "s/@VERSION@/$pkgver/" "$dest/dkms.conf"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$startdir/../driver/LICENSE"
 }

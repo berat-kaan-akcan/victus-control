@@ -34,8 +34,8 @@ Bunların yanında ekran kartı, işlemci gücü, ekran yenileme hızı ve sür�
 | İşlemci gücü | `intel-rapl:0`: 44 W / 55 W | Okundu, yazma denenmedi |
 | Ekran kartı modu | `hp-wmi/gpu_mux_mode`, şu an 0 | Okundu, değerlerin anlamı doğrulanacak |
 | GPU watt sınırı | `nvidia-smi` `[N/A]` döndürüyor | Ayar olarak sunulmayacak |
-| Klavye ışığı | Çekirdekte yok. `hp-omen-extra` modülü sağlıyor | Modül bu çekirdekte derlendi, yüklenmedi |
-| Pil sınırı | Çekirdekte yok. HP WMI komutu `0x2B` ile yapılabiliyor | Bu BIOS'ta denenmedi |
+| Klavye ışığı | Çekirdekte yok. `hp-omen-extra` modülü sağlıyor | Modül yüklendi, ışık ve renk komutlarını kabul ediyor |
+| Pil sınırı | Çekirdekte yok. HP WMI komutu `0x2B` ile yapılabiliyor | BIOS F.31 komutu kabul ediyor, şarjın durduğu henüz ölçülmedi |
 | RAM | 2 modül, toplam 16 GB, 15,3 GB zram | Okundu |
 
 ## Yaklaşımlar

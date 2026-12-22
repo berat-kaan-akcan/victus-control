@@ -1,7 +1,7 @@
 #include "fancontrol.h"
+#include "sysfs.h"
 
 #include <QDir>
-#include <QFile>
 #include <algorithm>
 #include <cmath>
 
@@ -13,20 +13,6 @@ constexpr double kHysteresis = 3; // ignore drops smaller than this, so the fans
 int wholeHundred(double rpm)
 {
     return std::clamp(int(std::ceil(rpm / 100 - 1e-9)) * 100, 0, kMaxRpm);
-}
-
-QByteArray slurp(const QString &path)
-{
-    QFile f(path);
-    return f.open(QIODevice::ReadOnly) ? f.readAll().trimmed() : QByteArray();
-}
-
-bool spit(const QString &path, int value)
-{
-    // Never create files: a missing attribute must be an error.
-    QFile f(path);
-    return f.open(QIODevice::WriteOnly | QIODevice::ExistingOnly | QIODevice::Unbuffered)
-        && f.write(QByteArray::number(value)) > 0;
 }
 
 } // namespace

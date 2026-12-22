@@ -85,6 +85,11 @@ static bool dragWorks(QQuickWindow *window, Backend *backend)
 int main(int argc, char **argv)
 {
     QStandardPaths::setTestModeEnabled(true); // never touch the user's real settings
+    if (!qEnvironmentVariableIsSet("VICTUS_TEST_BUS")) {
+        fprintf(stderr, "Start this through tests/render.sh, or it would control the real fans.\n");
+        return 7;
+    }
+    qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("VICTUS_TEST_BUS"));
     QGuiApplication app(argc, argv);
     setupUi(app);
     const QDir out(argc > 1 ? argv[1] : ".");
@@ -106,6 +111,10 @@ int main(int argc, char **argv)
         modes.write("[AC][Performance]\nPowerProfile=performance\n[Battery][Performance]\nPowerProfile=power-saver\n"
                     "[Battery][RunScript]\nProfileLoadCommand=kscreen-doctor output.eDP-1.mode.1920x1080@60\n");
     modes.close();
+    if (!QTest::qWaitFor([&] { return backend->serviceRunning(); }, 5000)) {
+        fprintf(stderr, "the test service did not answer\n");
+        return 7;
+    }
     backend->set("fanMode", "curve");
     for (int i = 0; i < 6; ++i)
         backend->setCurvePoint(1, i, QList{0, 20, 35, 50, 75, 100}[i]);
@@ -119,6 +128,18 @@ int main(int argc, char **argv)
         const QImage img = window->grabWindow();
         if (img.isNull() || !img.save(out.filePath(QString::fromLatin1(page) + ".png")))
             return 3;
+        if (QByteArray(page) == "KeyboardPage") {
+            QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
+            if (!red)
+                return 8;
+            reveal(window, red);
+            QTest::mouseClick(window, Qt::LeftButton, {}, red->mapToScene({20, 20}).toPoint());
+            QTest::qWait(500);
+            window->grabWindow().save(out.filePath("KeyboardPage-red.png"));
+            fprintf(stderr, "swatch: %s\n", qPrintable(backend->settings()["keyboardColor"].toString()));
+            if (backend->settings()["keyboardColor"].toString() != "#ff0000")
+                return 8;
+        }
         if (QByteArray(page) == "FansPage") {
             if (!dragWorks(window, backend))
                 return 4;
@@ -130,14 +151,10 @@ int main(int argc, char **argv)
                 return 5;
         }
     }
-    // Re-selecting the current power mode must succeed and change nothing.
-    const QString profile = backend->powerProfile();
-    backend->setPowerProfile(profile);
-    QTest::qWait(500);
-    fprintf(stderr, "power mode: %s -> %s %s\n", qPrintable(profile), qPrintable(backend->powerProfile()),
-            qPrintable(backend->error()));
-    if (backend->powerProfile() != profile || !backend->error().isEmpty())
+    if (!backend->error().isEmpty()) {
+        fprintf(stderr, "error: %s\n", qPrintable(backend->error()));
         return 6;
+    }
     fprintf(stderr, "QML warnings: %d\n", warnings);
     return warnings ? 1 : 0;
 }

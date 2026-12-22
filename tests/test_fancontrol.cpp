@@ -1,13 +1,9 @@
 #include "fancontrol.h"
 #include "fixture.h"
+#include "sysfs.h"
 
 static const QString kHp = "sys/class/hwmon/hwmon4/";
 
-static QByteArray slurp(const QString &path)
-{
-    QFile f(path);
-    return f.open(QIODevice::ReadOnly) ? f.readAll().trimmed() : QByteArray("missing");
-}
 
 static Settings with(const QString &mode)
 {

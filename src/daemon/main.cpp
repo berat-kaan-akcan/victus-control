@@ -33,6 +33,10 @@ int main(int argc, char **argv)
         const QString error = FanDevice(root).apply({max ? FanCommand::Max : FanCommand::Auto, 0, 0, {}});
         if (!error.isEmpty())
             qWarning("failsafe: %s", qPrintable(error));
+        // Without the service nobody would resume charging.
+        const QString chargeError = ChargeDevice(root).apply(false);
+        if (!chargeError.isEmpty())
+            qWarning("failsafe: %s", qPrintable(chargeError));
         return error.isEmpty() ? 0 : 1;
     }
 

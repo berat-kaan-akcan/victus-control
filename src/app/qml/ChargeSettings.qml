@@ -6,7 +6,7 @@ Panel {
     readonly property var s: Backend.settings
     SettingRow {
         title: "Şarj sınırı"
-        detail: "Pil sürekli %100'de beklemez, daha geç yıpranır"
+        detail: "Pil sürekli %100'de beklemez, daha geç yıpranır. Bilgisayar kapalıyken sınır çalışmaz"
         Toggle {
             checked: root.s.chargeLimitEnabled
             Accessible.name: "Şarj sınırı"
@@ -36,15 +36,6 @@ Panel {
             to: root.s.chargeStop - 2
             format: v => "%" + v
             onPicked: v => Backend.set("chargeStart", v)
-        }
-    }
-    SettingRow {
-        title: "BIOS sınırı desteklemezse"
-        enabled: root.s.chargeLimitEnabled
-        Segmented {
-            current: root.s.chargeFallback
-            options: [{ value: "notify", text: "\"Fişi çek\" bildirimi" }, { value: "nothing", text: "Hiçbir şey" }]
-            onPicked: v => Backend.set("chargeFallback", v)
         }
     }
 }

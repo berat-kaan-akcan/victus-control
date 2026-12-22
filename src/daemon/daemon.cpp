@@ -9,6 +9,7 @@
 namespace {
 constexpr int kTickMs = 2000;
 constexpr int kGpuIdlePollMs = 15000; // short enough to notice a warming GPU, long enough to let it sleep
+constexpr int kChargeCheckTicks = 15; // ask the firmware twice a minute whether it still agrees
 constexpr int kMaxJson = 64 * 1024;
 }
 
@@ -17,6 +18,8 @@ Daemon::Daemon(Options o)
     , m_settings(loadSettings(m_options.statePath))
     , m_telemetry(m_options.root)
     , m_fans(m_options.root)
+    , m_charge(m_options.root)
+    , m_keyboard(m_options.root)
 {
     m_timer.setInterval(kTickMs);
     connect(&m_timer, &QTimer::timeout, this, &Daemon::tick);
@@ -36,6 +39,22 @@ void Daemon::stop()
     m_timer.stop();
     m_fans.forget();
     m_fans.apply({});
+}
+
+void Daemon::applyCharge(const Snapshot &s)
+{
+    // Plugging in can reset the firmware, so check right away then.
+    const bool verify = s.plugged != m_plugged || ++m_sinceChargeCheck >= kChargeCheckTicks;
+    if (verify)
+        m_sinceChargeCheck = 0;
+    m_plugged = s.plugged;
+    m_chargePaused = m_chargePolicy.pause(m_settings, s.batteryPercent);
+    m_chargeError = m_charge.apply(m_chargePaused, verify);
+}
+
+QString Daemon::problem() const
+{
+    return !m_error.isEmpty() ? m_error : !m_chargeError.isEmpty() ? m_chargeError : m_keyboardError;
 }
 
 void Daemon::pollGpu()
@@ -66,6 +85,11 @@ void Daemon::tick()
     m_error = m_fans.apply(m_command);
     if (!m_error.isEmpty())
         qWarning("fan control: %s", qPrintable(m_error));
+    applyCharge(s);
+    m_keyboardError = m_keyboard.apply(m_settings);
+    for (const QString &e : {m_chargeError, m_keyboardError})
+        if (!e.isEmpty())
+            qWarning("%s", qPrintable(e));
     // Only a completed round counts as alive; a hang lets systemd restart us.
     sd_notify(0, "WATCHDOG=1");
 }
@@ -92,7 +116,7 @@ QString Daemon::ApplySettings(const QString &json)
     if (!saveSettings(m_options.statePath, m_settings))
         qWarning("could not save %s", qPrintable(m_options.statePath));
     tick();
-    return m_error;
+    return problem();
 }
 
 QString Daemon::Status()
@@ -103,7 +127,9 @@ QString Daemon::Status()
         {"rpm1", m_command.rpm1},
         {"rpm2", m_command.rpm2},
         {"reason", m_command.reason},
-        {"error", m_error},
+        {"error", problem()},
+        {"charge", !m_charge.present() ? "missing" : m_chargePaused ? "paused" : "auto"},
+        {"keyboard", m_keyboard.present()},
     }).toJson(QJsonDocument::Compact));
 }
 
@@ -113,6 +139,7 @@ void Daemon::onPrepareForSleep(bool goingToSleep)
         stop();
     } else {
         m_fans.forget();
+        m_charge.forget();
         start();
     }
 }

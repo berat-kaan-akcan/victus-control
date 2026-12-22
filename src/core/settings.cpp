@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <algorithm>
 
@@ -61,7 +62,9 @@ Settings sanitized(Settings s)
     s.chargeStart = std::clamp(s.chargeStart, s.chargeStop - 20, s.chargeStop - 2);
     s.cpuMaxTemp = std::clamp(s.cpuMaxTemp, 80, 95);
     s.gpuMaxTemp = std::clamp(s.gpuMaxTemp, 70, 87);
-    oneOf(s.chargeFallback, {"notify", "nothing"});
+    s.keyboardBrightness = std::clamp(s.keyboardBrightness, 10, 100);
+    static const QRegularExpression color("\\A#[0-9a-fA-F]{6}\\z");
+    s.keyboardColor = color.match(s.keyboardColor).hasMatch() ? s.keyboardColor.toLower() : Settings().keyboardColor;
     oneOf(s.fanFailsafe, {"auto", "max"});
     oneOf(s.fanMode, {"auto", "fixed", "curve", "max"});
     oneOf(s.memoryPressureAction, {"notify", "limit", "nothing"});
@@ -87,7 +90,9 @@ Settings settingsFromJson(const QByteArray &json)
     s.chargeLimitEnabled = o["chargeLimitEnabled"].toBool(s.chargeLimitEnabled);
     s.chargeStop = o["chargeStop"].toInt(s.chargeStop);
     s.chargeStart = o["chargeStart"].toInt(s.chargeStart);
-    s.chargeFallback = o["chargeFallback"].toString(s.chargeFallback);
+    s.keyboardOn = o["keyboardOn"].toBool(s.keyboardOn);
+    s.keyboardBrightness = o["keyboardBrightness"].toInt(s.keyboardBrightness);
+    s.keyboardColor = o["keyboardColor"].toString(s.keyboardColor);
     s.fanFailsafe = o["fanFailsafe"].toString(s.fanFailsafe);
     s.fanMode = o["fanMode"].toString(s.fanMode);
     s.fixedRpm1 = o["fixedRpm1"].toInt(s.fixedRpm1);
@@ -111,7 +116,9 @@ QByteArray settingsToJson(const Settings &in)
         {"chargeLimitEnabled", s.chargeLimitEnabled},
         {"chargeStop", s.chargeStop},
         {"chargeStart", s.chargeStart},
-        {"chargeFallback", s.chargeFallback},
+        {"keyboardOn", s.keyboardOn},
+        {"keyboardBrightness", s.keyboardBrightness},
+        {"keyboardColor", s.keyboardColor},
         {"fanFailsafe", s.fanFailsafe},
         {"fanMode", s.fanMode},
         {"fixedRpm1", s.fixedRpm1},
