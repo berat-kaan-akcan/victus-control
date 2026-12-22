@@ -2,7 +2,7 @@
 #include <QString>
 #include <optional>
 
-// The processor's sustained power limit (Intel RAPL) below `root`.
+// The processor's power limit (Intel RAPL) below `root`.
 class PowerLimit {
 public:
     // The values found before the first change are kept in `savePath`, so they can be put back after a crash too.

@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.8.0).
+Geliştirme aşamasında (0.8.1).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -71,7 +71,7 @@ Bu modelde BIOS işlemciye 115 W izin veriyor, bu yüzden tam yükte 97 °C'ye �
 | 35 W | 72 °C | %14 |
 | 25 W | 61 °C | %28 |
 
-Kısa yüklerde sınır en fazla %25 aşılabilir. NVIDIA bu kartta watt sınırına izin vermediği için ekran kartının en yüksek hızı (MHz) sınırlanır. Servis durunca iki sınır da kalkar.
+NVIDIA bu kartta watt sınırına izin vermediği için ekran kartının en yüksek hızı (MHz) sınırlanır. Servis durunca iki sınır da kalkar.
 
 ![Güç sayfası](docs/gorseller/guc.png)
 

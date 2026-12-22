@@ -32,7 +32,7 @@ private slots:
         QCOMPARE(p.apply({}), "");
         QCOMPARE(limits(r, "intel-rapl-mmio:0"), "115000000 120000000");
         QCOMPARE(p.apply(45), "");
-        QCOMPARE(limits(r, "intel-rapl-mmio:0"), "45000000 56250000");
+        QCOMPARE(limits(r, "intel-rapl-mmio:0"), "45000000 45000000");
         QCOMPARE(limits(r, "intel-rapl:0"), "115000000 120000000"); // the firmware's own
         QCOMPARE(limits(r, "intel-rapl:0:0"), "115000000 120000000");
         QCOMPARE(p.apply(35), "");
@@ -48,7 +48,7 @@ private slots:
         p.apply(45);
         zone(r, "intel-rapl:0", "package-0");
         QCOMPARE(p.apply(45), "");
-        QCOMPARE(limits(r, "intel-rapl:0"), "45000000 56250000");
+        QCOMPARE(limits(r, "intel-rapl:0"), "45000000 45000000");
     }
     void refusesToForgetTheOldValue() {
         FakeRoot r;

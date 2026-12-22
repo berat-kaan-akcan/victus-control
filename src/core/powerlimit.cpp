@@ -41,9 +41,9 @@ QString PowerLimit::apply(std::optional<int> watts)
     }
     const QByteArray first = slurp(m_zone + "/constraint_0_power_limit_uw");
     const QByteArray second = slurp(m_zone + "/constraint_1_power_limit_uw");
-    const QString sustained = QString::number(*watts * 1'000'000LL);
-    const QString brief = QString::number(*watts * 1'250'000LL); // short bursts keep the desktop quick
-    if (first == sustained.toLatin1() && second == brief.toLatin1())
+    // The same for short bursts: they may last a minute, and this processor barely draws more than 50 W anyway.
+    const QString limit = QString::number(*watts * 1'000'000LL);
+    if (first == limit.toLatin1() && second == first)
         return {};
     if (!QFile::exists(m_savePath)) {
         QDir().mkpath(QFileInfo(m_savePath).path());
@@ -51,5 +51,5 @@ QString PowerLimit::apply(std::optional<int> watts)
         if (!f.open(QIODevice::WriteOnly) || f.write(first + ' ' + second) < 3 || !f.commit())
             return QStringLiteral("could not remember the processor's power limit");
     }
-    return write(sustained, brief) ? QString() : QStringLiteral("the processor did not accept the power limit");
+    return write(limit, limit) ? QString() : QStringLiteral("the processor did not accept the power limit");
 }
