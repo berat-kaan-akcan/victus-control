@@ -9,6 +9,7 @@ namespace {
 
 constexpr double kCoolDown = 10; // degrees below the limit before the curve takes over again
 constexpr double kStalled = 75; // fans must turn from here on, whoever drives them
+constexpr double kAverageOver = 8; // decisions, 2 seconds apart
 constexpr double kCoolEnough = 60; // the firmware may have its two minutes without fans
 constexpr int kStalledRpm = 1000;
 constexpr double kHysteresis = 3; // ignore drops smaller than this, so the fans do not hunt
@@ -47,18 +48,19 @@ FanCommand FanPolicy::curve(const Settings &s, double temp)
             wholeHundred(curveAt(s.fanCurve2, *m_curveTemp) * kMaxRpm / 100), {}};
 }
 
-FanCommand FanPolicy::automatic(std::optional<double> temp, std::optional<int> fanRpm)
+FanCommand FanPolicy::automatic(std::optional<int> fanRpm)
 {
-    if (!temp)
+    if (!m_average)
         return {};
+    const double temp = *m_average;
     const bool lettingGo = m_lastMode && *m_lastMode != FanCommand::Auto && !m_bridging;
-    if (lettingGo ? *temp >= kCoolEnough : *temp >= kStalled && fanRpm && *fanRpm < kStalledRpm)
+    if (lettingGo ? temp >= kCoolEnough : temp >= kStalled && fanRpm && *fanRpm < kStalledRpm)
         m_bridging = true;
-    else if (*temp < kCoolEnough)
+    else if (temp < kCoolEnough)
         m_bridging = false;
     if (!m_bridging)
         return {};
-    FanCommand c = curve(Settings(), *temp);
+    FanCommand c = curve(Settings(), temp);
     c.reason = QStringLiteral("handover");
     return c;
 }
@@ -74,6 +76,13 @@ FanCommand FanPolicy::decide(const Settings &s, std::optional<double> cpu, std::
 FanCommand FanPolicy::choose(const Settings &s, std::optional<double> cpu, std::optional<double> gpu,
                              std::optional<int> fanRpm)
 {
+    if (cpu) {
+        const double hottest = std::max(*cpu, gpu.value_or(0));
+        m_average = m_average ? *m_average + (hottest - *m_average) / kAverageOver
+                              : std::min(hottest, kCoolEnough); // the first reading may be a spike
+    } else {
+        m_average.reset();
+    }
     const double release = m_overheated ? kCoolDown : 0;
     const bool cpuHot = cpu && (m_overheated ? *cpu > s.cpuMaxTemp - release : *cpu >= s.cpuMaxTemp);
     const bool gpuHot = gpu && (m_overheated ? *gpu > s.gpuMaxTemp - release : *gpu >= s.gpuMaxTemp);
@@ -82,7 +91,7 @@ FanCommand FanPolicy::choose(const Settings &s, std::optional<double> cpu, std::
         return {FanCommand::Max, 0, 0, QStringLiteral("overheat")};
 
     if (s.fanMode != "fixed" && s.fanMode != "curve" && s.fanMode != "max")
-        return automatic(cpu ? std::optional(std::max(*cpu, gpu.value_or(0))) : std::nullopt, fanRpm);
+        return automatic(fanRpm);
     m_bridging = false;
     if (s.fanMode == "max")
         return {FanCommand::Max, 0, 0, {}};

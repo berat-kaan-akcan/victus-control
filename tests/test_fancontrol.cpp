@@ -54,36 +54,48 @@ private slots:
         const FanCommand c = FanPolicy().decide(with("curve"), 45, 80);
         QCOMPARE(c.rpm1, 4400); // 75 % of 5800
     }
+    // The same reading for a while; returns the last decision.
+    static FanCommand steady(FanPolicy &p, const Settings &s, double temp, int rpm, int seconds = 120) {
+        FanCommand c;
+        for (int i = 0; i < seconds; i += 2)
+            c = p.decide(s, temp, {}, rpm);
+        return c;
+    }
     void autoNeverLeavesAHotComputerWithoutFans() {
         Settings s;
         FanPolicy p;
-        QCOMPARE(p.decide(s, 74, {}, 0).mode, FanCommand::Auto);   // cool enough for resting fans
-        QCOMPARE(p.decide(s, 80, {}, 3900).mode, FanCommand::Auto); // the firmware is doing its job
-        const FanCommand c = p.decide(s, 80, {}, 0);
-        QCOMPARE(c.mode, FanCommand::Manual);
-        QCOMPARE(c.rpm1, 4400);
-        QCOMPARE(c.reason, "handover");
-        QCOMPARE(p.decide(s, 65, {}, 3000).mode, FanCommand::Manual); // not hot again within two minutes
-        QCOMPARE(p.decide(s, 59, {}, 3000).mode, FanCommand::Auto);
-        QCOMPARE(p.decide(s, 62, {}, 0).mode, FanCommand::Auto);
+        QCOMPARE(steady(p, s, 70, 0).mode, FanCommand::Auto);    // cool enough for resting fans
+        QCOMPARE(steady(p, s, 85, 3900).mode, FanCommand::Auto); // the firmware is doing its job
+        QCOMPARE(p.decide(s, 85, {}, 0).reason, "handover");
+        QVERIFY(steady(p, s, 80, 0).rpm1 >= 4400);
+        QCOMPARE(steady(p, s, 65, 3000).mode, FanCommand::Manual); // it would be hot again within two minutes
+        QCOMPARE(steady(p, s, 50, 3000).mode, FanCommand::Auto);
+        QCOMPARE(steady(p, s, 62, 0).mode, FanCommand::Auto);
+        QCOMPARE(steady(p, s, 88, 0, 30).mode, FanCommand::Manual); // real heat is noticed within half a minute
+    }
+    void shortSpikesDoNotSwitchTheFans() {
+        Settings s;
+        FanPolicy p;
+        for (int i = 0; i < 300; ++i)
+            QCOMPARE(p.decide(s, i % 6 == 0 ? 84 : 58, {}, 0).mode, FanCommand::Auto);
     }
     void overheatInAutoDoesNotLoop() {
         Settings s;
         FanPolicy p;
-        p.decide(s, 70, {}, 2000);
+        steady(p, s, 80, 2000);
         QCOMPARE(p.decide(s, 95, {}, 2000).mode, FanCommand::Max);
         QCOMPARE(p.decide(s, 80, {}, 5000).mode, FanCommand::Manual); // used to be Auto, which stopped the fans
-        QCOMPARE(p.decide(s, 55, {}, 3000).mode, FanCommand::Auto);
+        QCOMPARE(steady(p, s, 52, 3000).mode, FanCommand::Auto);
     }
     void returningToAutoWaitsUntilCool() {
         Settings s;
         FanPolicy p;
         s.fanMode = "max";
-        p.decide(s, 80, {}, 5000);
+        steady(p, s, 80, 5000);
         s.fanMode = "auto";
-        QCOMPARE(p.decide(s, 72, {}, 5000).reason, "handover");
+        QCOMPARE(p.decide(s, 58, {}, 5000).reason, "handover");
         s.fanMode = "max";
-        p.decide(s, 50, {}, 5000);
+        steady(p, s, 50, 5000);
         s.fanMode = "auto";
         QCOMPARE(p.decide(s, 50, {}, 5000).mode, FanCommand::Auto);
     }

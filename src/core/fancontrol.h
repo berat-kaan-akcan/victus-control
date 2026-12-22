@@ -29,13 +29,14 @@ public:
 private:
     FanCommand choose(const Settings &s, std::optional<double> cpuTemp, std::optional<double> gpuTemp,
                       std::optional<int> fanRpm);
-    FanCommand automatic(std::optional<double> temp, std::optional<int> fanRpm);
+    FanCommand automatic(std::optional<int> fanRpm);
     FanCommand curve(const Settings &s, double temp);
 
     bool m_overheated = false;
     // After we let go, the firmware leaves the fans off for two minutes before it drives them again.
     bool m_bridging = false;
     std::optional<FanCommand::Mode> m_lastMode;
+    std::optional<double> m_average; // processors jump by 20 degrees for a moment, the heat behind it does not
     std::optional<double> m_curveTemp;
 };
 
