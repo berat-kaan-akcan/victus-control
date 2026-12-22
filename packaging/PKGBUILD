@@ -1,6 +1,6 @@
 pkgbase=victus-kontrol
 pkgname=(victus-kontrol victus-kontrol-dkms)
-pkgver=0.17.0
+pkgver=0.18.0
 pkgrel=1
 arch=(x86_64)
 license=(GPL-2.0-or-later)
@@ -19,6 +19,7 @@ package_victus-kontrol() {
   optdepends=("victus-kontrol-dkms: keyboard light and battery charge limit"
               "kconfig: power mode per power source (KDE Plasma)"
               "kscreen: 60 Hz on battery (KDE Plasma)"
+              "udisks2: health of the SSD"
               "nvidia-utils: graphics card readings and speed limit"
               "pacman-contrib: check for updates"
               "cachy-update: guided full system update"

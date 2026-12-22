@@ -22,6 +22,7 @@
 #include <QSysInfo>
 #include <QThreadPool>
 #include <algorithm>
+#include <memory>
 #include <unistd.h>
 
 namespace {
@@ -29,6 +30,7 @@ namespace {
 constexpr int kSampleMs = 2000;
 constexpr int kHistory = 60;
 constexpr int kBatteryHistoryMs = 60000;
+constexpr int kDisksMs = 300000;
 constexpr qint64 kDay = 24 * 3600;
 constexpr int kSmallAppMb = 20; // not worth a row
 const QString kService = QStringLiteral("org.victuskontrol.Daemon");
@@ -204,6 +206,11 @@ void Backend::sample()
     put(m_now, "cpuUsage", s.cpuUsage);
     put(m_now, "plugged", s.plugged);
     put(m_now, "nvmeTemp", s.nvmeTemp);
+    const QList<double> ram = m_telemetry.ramTemps();
+    if (!ram.isEmpty()) {
+        m_now["ramTemp"] = *std::max_element(ram.cbegin(), ram.cend());
+        m_now["ramTemps"] = QVariant::fromValue(ram);
+    }
     put(m_now, "fan1", s.fan1Rpm);
     put(m_now, "fan2", s.fan2Rpm);
     describeBattery();
@@ -228,6 +235,8 @@ void Backend::sample()
 
     if (!m_sinceBatteryHistory.isValid() || m_sinceBatteryHistory.elapsed() >= kBatteryHistoryMs)
         readBatteryHistory();
+    if (!m_sinceDisks.isValid() || m_sinceDisks.elapsed() >= kDisksMs)
+        readDisks();
     refreshService();
     refreshGame();
     readModes(); // System Settings can change these too
@@ -309,6 +318,59 @@ void Backend::readBatteryHistory()
         m_batteryHistory["day"] = pointsToVariant(cropped(points, now - kDay, now));
         m_batteryHistory["week"] = pointsToVariant(cropped(points, now - 7 * kDay, now));
         Q_EMIT batteryHistoryChanged();
+    });
+}
+
+// UDisks may read the disk's own records, so this needs no rights of ours. It refreshes them every ten minutes.
+void Backend::readDisks()
+{
+    m_sinceDisks.start();
+    using Interfaces = QMap<QString, QVariantMap>;
+    static const QString service = "org.freedesktop.UDisks2", controller = service + ".NVMe.Controller";
+    const auto finish = [this](const QVariantList &disks) {
+        m_disks = disks;
+        m_disksRead = true;
+        Q_EMIT disksChanged();
+    };
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(QDBusMessage::createMethodCall(
+        service, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, finish] {
+        w->deleteLater();
+        QMap<QDBusObjectPath, Interfaces> objects;
+        if (!w->isError() && w->reply().signature() == "a{oa{sa{sv}}}")
+            w->reply().arguments().at(0).value<QDBusArgument>() >> objects;
+        objects.removeIf([](const auto &o) { return !o.value().contains(controller); });
+        if (objects.isEmpty())
+            return finish({});
+        // The answers may come in any order; the disks keep theirs.
+        auto found = std::make_shared<QMap<QString, QVariant>>();
+        auto waiting = std::make_shared<qsizetype>(objects.size());
+        for (auto o = objects.cbegin(); o != objects.cend(); ++o) {
+            QDBusMessage call = QDBusMessage::createMethodCall(service, o.key().path(), controller, "SmartGetAttributes");
+            call << QVariantMap();
+            auto *answer = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
+            connect(answer, &QDBusPendingCallWatcher::finished, this,
+                    [answer, finish, found, waiting, path = o.key().path(), drive = o.value().value(service + ".Drive"), properties = o.value().value(controller)] {
+                answer->deleteLater();
+                const QDBusPendingReply<QVariantMap> reply = *answer;
+                if (const auto h = reply.isError() ? std::nullopt : readSsdHealth(reply.value(), properties)) {
+                    QVariantMap m{{"model", drive["Model"].toString().replace('-', ' ')}, {"firmware", drive["Revision"]},
+                                  {"size", drive["Size"].toDouble()}, {"health", h->percent()}, {"used", h->used}, {"problem", h->problem()},
+                                  {"written", double(h->written)}, {"read", double(h->read)}, {"hours", double(h->hours)},
+                                  {"starts", double(h->starts)}, {"unsafeShutdowns", double(h->unsafeShutdowns)},
+                                  {"mediaErrors", double(h->mediaErrors)}, {"hotMinutes", double(h->hotMinutes)}};
+                    put(m, "spare", h->spare);
+                    put(m, "spareLimit", h->spareLimit);
+                    put(m, "temp", h->temp);
+                    put(m, "warnTemp", h->warnTemp);
+                    if (const auto left = h->hoursLeft())
+                        m["hoursLeft"] = double(*left);
+                    found->insert(path, m);
+                }
+                if (--*waiting == 0)
+                    finish(found->values());
+            });
+        }
     });
 }
 

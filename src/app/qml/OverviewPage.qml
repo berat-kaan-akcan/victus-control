@@ -143,7 +143,7 @@ PageFrame {
             Reading {
                 title: "Bellek"
                 figure: Theme.size(root.now.memUsed)
-                detail: "/ " + Theme.size(root.now.memTotal)
+                detail: "/ " + Theme.size(root.now.memTotal) + (root.now.ramTemp === undefined ? "" : ", " + Theme.dash(root.now.ramTemp, " °C"))
                 share: (root.now.memUsed ?? 0) / (root.now.memTotal ?? 1)
             }
             Reading {
@@ -156,7 +156,7 @@ PageFrame {
             Reading {
                 title: "SSD"
                 figure: Theme.dash(root.now.nvmeTemp, " °C")
-                detail: "Disk sıcaklığı"
+                detail: Backend.disks.length ? "Sağlığı " + Theme.percent(Math.min(...Backend.disks.map(d => d.health))) : "Disk sıcaklığı"
             }
         }
     }

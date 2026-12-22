@@ -153,7 +153,7 @@ int main(int argc, char **argv)
         QTest::qWait(200);
         return true;
     };
-    for (const char *page : {"OverviewPage", "ProfilesPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
+    for (const char *page : {"OverviewPage", "ProfilesPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage", "DiskPage",
                              "PowerPage", "GraphicsPage", "DriversPage", "WarningsPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
@@ -234,6 +234,11 @@ int main(int argc, char **argv)
                 return 19;
             show(QStringList(9, blender), QStringList(9, video)); // a long day must not make the page scroll
             shoot("GraphicsPage-long");
+        }
+        if (QByteArray(page) == "DiskPage") {
+            const QVariantMap disk = backend->disks().value(0).toMap();
+            if (backend->disks().size() != 1 || disk["hoursLeft"] != 27184 || findItem(window->contentItem(), "diskHealth")->property("value") != "%88")
+                return 21;
         }
         if (QByteArray(page) == "WarningsPage") {
             if (!click("warnHot") || backend->settings()["warnHot"].toBool())

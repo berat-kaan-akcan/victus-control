@@ -105,6 +105,18 @@ std::optional<double> Telemetry::cpuTemp() const
     return std::nullopt;
 }
 
+QList<double> Telemetry::ramTemps() const
+{
+    QMap<QString, double> modules;
+    for (const QString &h : subdirs(m_root + "sys/class/hwmon")) {
+        if (readText(h + "/name") != "spd5118")
+            continue;
+        if (const auto temp = readMilli(h + "/temp1_input"))
+            modules[QFileInfo(h + "/device").symLinkTarget() + h] = *temp;
+    }
+    return modules.values();
+}
+
 std::optional<int> Telemetry::batteryPercent() const
 {
     for (const QString &p : subdirs(m_root + "sys/class/power_supply")) {

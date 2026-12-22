@@ -29,6 +29,12 @@ PageFrame {
             Fact { title: "Kullanılan RAM"; value: Theme.size(root.now.memUsed); detail: Theme.size(root.now.memTotal) + " içinden" }
             Meter { share: (root.now.memUsed ?? 0) / (root.now.memTotal ?? 1) }
         }
+        Fact {
+            visible: root.now.ramTemp !== undefined
+            title: "RAM sıcaklığı"
+            value: Theme.dash(root.now.ramTemp, " °C")
+            detail: ((root.now.ramTemps ?? []).length > 1 ? "Modüller " + root.now.ramTemps.map(t => Math.round(t)).join(" ve ") + " °C, " : "") + "85 °C'ye kadar normal"
+        }
         Fact { title: "Takas"; value: Theme.size(root.now.swapUsed); detail: "RAM'e sığmayıp sıkıştırılan veya diske taşınan" }
     }
     Panel {

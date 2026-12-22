@@ -1,8 +1,8 @@
 #!/bin/bash
 # Renders every page against the real service on fake hardware, on a private bus.
 # Usage: dbus-run-session -- render.sh <victusd> <render_pages> <output dir> [width height]
-set -u; PID=; PPD=; UPOWER=; AGENT=
-D=$1; shift; R=$(mktemp -d); trap 'kill $PID $PPD $UPOWER $AGENT 2>/dev/null; rm -rf "$R"' EXIT
+set -u; PID=; PPD=; UPOWER=; AGENT=; UDISKS=
+D=$1; shift; R=$(mktemp -d); trap 'kill $PID $PPD $UPOWER $AGENT $UDISKS 2>/dev/null; rm -rf "$R"' EXIT
 H=$R/sys/class/hwmon/hwmon4; T=$R/sys/class/hwmon/hwmon7; B=$R/sys/devices/platform/victus-battery; C=$R/sys/class/power_supply/BAT1; L=$R/sys/class/leds/hp::kbd_backlight
 mkdir -p $H $T $B $C $L $R/sys/class/dmi/id; echo 8BBE >$R/sys/class/dmi/id/board_name
 echo hp >$H/name; echo 2 >$H/pwm1_enable; echo 96 >$H/pwm1; echo 96 >$H/pwm2
@@ -31,7 +31,8 @@ export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
 mkdir -p $R/proc/77; printf 'reaper\0SteamLaunch\0AppId=1\0--\0/s/steamapps/common/Hades/run\0' >$R/proc/77/cmdline
 python3 "$(dirname "$0")/fake_power_profiles.py" $CALLS & PPD=$!
 python3 "$(dirname "$0")/fake_upower.py" & UPOWER=$!
-gdbus wait --session --timeout 5 org.freedesktop.UPower.PowerProfiles; gdbus wait --session --timeout 5 org.freedesktop.UPower
+python3 "$(dirname "$0")/fake_udisks.py" & UDISKS=$!
+gdbus wait --session --timeout 5 org.freedesktop.UPower.PowerProfiles; gdbus wait --session --timeout 5 org.freedesktop.UPower; gdbus wait --session --timeout 5 org.freedesktop.UDisks2
 XDG_CONFIG_HOME=$HOME/.qttest/config "$(dirname "$D")/../agent/victus-memory" --root $R --interval 500 & AGENT=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Agent
 VICTUS_TEST_BUS=$DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM=offscreen "$@"; code=$?

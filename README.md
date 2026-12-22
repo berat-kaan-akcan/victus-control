@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.17.0).
+Geliştirme aşamasında (0.18.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -20,6 +20,7 @@ Geliştirme aşamasında (0.17.0).
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | NVIDIA kartını hangi programın uyandırdığı ve açık tuttuğu | Çalışıyor |
 | Seçilen uygulamaların yalnızca Intel kartını kullanması | Chrome ile denendi, çalışıyor |
+| SSD sağlığı, yazılan veri, çalışma süresi; RAM modüllerinin sıcaklığı | Çalışıyor |
 | Uyarılar: işlemci ısınınca, pil azalınca, ekran kartı boşuna uyanık kalınca | Çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
 | Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
@@ -63,6 +64,16 @@ Pil sayfası pildeyken kalan süreyi ve tüketimi, şarj olurken sınıra kadar 
 Doluluk geçmişi sistemin pil servisinden (UPower) gelir ve yaklaşık bir haftayı kapsar. Pil sağlığını `victusd` günde bir kez `/var/lib/victus-kontrol/battery-health` dosyasına yazar. Kalan süre, simgenin üzerine gelince de görünür.
 
 ![Pil sayfası](docs/gorseller/pil.png)
+
+## SSD ve RAM sıcaklığı
+
+SSD sayfası diskin kendi tuttuğu kayıtları gösterir: kalan ömür, yazılan ve okunan veri, çalışma süresi, veri hataları, yedek alan ve ani kapanmalar. Disk bir sorun bildirirse sayfanın başında ne yapılacağı yazar. Kalan ömür, üreticinin öngördüğü yazma miktarına göredir; ne zaman dolacağı şimdiye kadarki hızdan hesaplanan bir tahmindir.
+
+Bilgiler sistemin disk servisinden (`udisks2`) gelir, root yetkisi gerekmez ve yaklaşık 10 dakikada bir yenilenir. Yalnızca NVMe diskler gösterilir.
+
+RAM sıcaklığı Bellek ve Genel sayfalarındadır. Modüllerin kendi sensöründen (`spd5118`) okunur, iki modülden sıcak olanı gösterilir.
+
+![SSD sayfası](docs/gorseller/ssd.png)
 
 ## Ekran kartını kim uyandırıyor?
 

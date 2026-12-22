@@ -4,6 +4,7 @@
 #include "lighteffect.h"
 #include "memory.h"
 #include "settings.h"
+#include "ssd.h"
 #include "telemetry.h"
 
 #include <QColor>
@@ -31,6 +32,9 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap gpuUse READ gpuUse NOTIFY gpuUseChanged)
     // [{ id, name, restart }]: start with the Intel card only. restart: runs now, but was started before that.
     Q_PROPERTY(QVariantList intelApps READ intelApps NOTIFY gpuUseChanged)
+    // NVMe disks: [{ model, size, firmware, health, used, problem, ... }]. disksRead: the system has answered.
+    Q_PROPERTY(QVariantList disks READ disks NOTIFY disksChanged)
+    Q_PROPERTY(bool disksRead READ disksRead NOTIFY disksChanged)
     Q_PROPERTY(QVariantList apps READ apps NOTIFY sampled)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     // Index of the profile that matches everything right now, or -1.
@@ -64,6 +68,8 @@ public:
     Q_INVOKABLE void useIntel(const QString &id, bool on);
     void readGpuUse(const QByteArray &json); // what the service answered
     QVariantMap batteryHistory() const { return m_batteryHistory; }
+    QVariantList disks() const { return m_disks; }
+    bool disksRead() const { return m_disksRead; }
     QVariantList apps() const { return m_apps; }
     void setRoot(const QString &root); // for tests: read the sensors of a pretend computer
     QVariantMap settings() const;
@@ -119,12 +125,14 @@ Q_SIGNALS:
     void activeProfileChanged();
     void batteryHistoryChanged();
     void gpuUseChanged();
+    void disksChanged();
 
 private:
     void describeBattery();
     void readIntelApps(const QVariantList &holders);
     void readBatteryHistory();
     void readBatteryHealth();
+    void readDisks();
     void askUPower(const QString &kind, std::function<void(const QList<HistoryPoint> &)> then);
     void sample();
     void pollGpu();
@@ -164,6 +172,8 @@ private:
     IntelApps m_intel;
     QVariantList m_intelList;
     QByteArray m_gpuJson;
-    QElapsedTimer m_sinceSample, m_sinceBatteryHistory;
+    QElapsedTimer m_sinceSample, m_sinceBatteryHistory, m_sinceDisks;
+    QVariantList m_disks;
+    bool m_disksRead = false;
     QVariantList m_cpuHistory, m_gpuHistory, m_apps;
 };

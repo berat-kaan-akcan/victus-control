@@ -1,6 +1,7 @@
 #pragma once
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QList>
 #include <QString>
 #include <optional>
 
@@ -30,6 +31,8 @@ public:
     std::optional<bool> plugged() const;
     std::optional<double> cpuTemp() const;
     std::optional<int> batteryPercent() const;
+    // One for each memory module, in the order of the slots. Not part of read(): it is asked over a slow bus.
+    QList<double> ramTemps() const;
     // Present and in use or idling, not asleep or on its way there.
     bool gpuAwake() const;
     // A screen is connected to a port of the NVIDIA GPU, so it cannot sleep.

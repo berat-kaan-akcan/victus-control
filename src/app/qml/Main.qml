@@ -13,7 +13,7 @@ Window {
     width: 1120
     height: 760
     minimumWidth: 480
-    minimumHeight: 620
+    minimumHeight: 670
     visible: true
     color: Theme.ink
 
@@ -47,6 +47,7 @@ Window {
                         { page: "KeyboardPage", text: "Klavye", icon: "keyboard" },
                         { page: "BatteryPage", text: "Pil", icon: "battery" },
                         { page: "MemoryPage", text: "Bellek", icon: "memory" },
+                        { page: "DiskPage", text: "SSD", icon: "disk" },
                         { page: "PowerPage", text: "Güç", icon: "performance" },
                         { page: "GraphicsPage", text: "Ekran kartı", icon: "gpu" },
                         { page: "DriversPage", text: "Sürücüler", icon: "drivers" },

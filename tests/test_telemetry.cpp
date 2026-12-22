@@ -4,6 +4,20 @@
 class TestTelemetry : public QObject {
     Q_OBJECT
 private slots:
+    void memoryModulesInSlotOrder() {
+        FakeRoot r;
+        QVERIFY(Telemetry(r.path()).ramTemps().isEmpty());
+        const QString h = "sys/class/hwmon/hwmon";
+        for (const auto &[number, slot, temp] : {std::tuple{"5", "15-0052", "42750"}, {"6", "15-0050", "61250"}, {"7", "15-0051", ""}}) {
+            r.write(h + number + "/name", "spd5118\n");
+            r.write(h + number + "/temp1_input", temp);
+            r.write(QString("sys/devices/i2c-15/") + slot + "/name", "spd5118\n");
+            QVERIFY(QFile::link(QString("../../../devices/i2c-15/") + slot, r.path() + '/' + h + number + "/device"));
+        }
+        r.write(h + "1/name", "nvme\n");
+        r.write(h + "1/temp1_input", "40000\n");
+        QCOMPARE(Telemetry(r.path()).ramTemps(), QList<double>({61.25, 42.75}));
+    }
     void findsSensorsByNameNotNumber() {
         FakeRoot r;
         r.write("sys/class/hwmon/hwmon9/name", "hp\n");

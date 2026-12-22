@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(victus-kontrol VERSION 0.17.0 LANGUAGES CXX)
+project(victus-kontrol VERSION 0.18.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ add_library(victuscore STATIC
   src/core/fancontrol.h src/core/fancontrol.cpp src/core/sysfs.h
   src/core/battery.h src/core/battery.cpp
   src/core/gpuwatch.h src/core/gpuwatch.cpp
+  src/core/ssd.h src/core/ssd.cpp
   src/core/warnings.h src/core/warnings.cpp
   src/core/intelapps.h src/core/intelapps.cpp
   src/core/charge.h src/core/charge.cpp
@@ -60,7 +61,7 @@ add_executable(test_tray tests/test_tray.cpp tests/fixture.h)
 target_link_libraries(test_tray PRIVATE victustrayparts Qt6::Test)
 add_test(NAME tray COMMAND dbus-run-session --config-file=${CMAKE_SOURCE_DIR}/tests/bus.conf -- $<TARGET_FILE:test_tray>)
 set_tests_properties(tray PROPERTIES ENVIRONMENT "VICTUSD=$<TARGET_FILE:victusd>;QT_QPA_PLATFORM=offscreen")
-foreach(name telemetry memory settings profiles fancontrol sourcemodes charge keyboard lighteffect memorylimits updates games powerlimit battery gpuwatch intelapps warnings)
+foreach(name telemetry memory settings profiles fancontrol sourcemodes charge keyboard lighteffect memorylimits updates games powerlimit battery gpuwatch intelapps warnings ssd)
   add_executable(test_${name} tests/test_${name}.cpp tests/fixture.h)
   target_link_libraries(test_${name} PRIVATE victuscore Qt6::Test)
   add_test(NAME ${name} COMMAND test_${name})
