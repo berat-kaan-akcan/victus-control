@@ -133,6 +133,22 @@ int main(int argc, char **argv)
         const QImage img = window->grabWindow();
         if (img.isNull() || !img.save(out.filePath(QString::fromLatin1(page) + ".png")))
             return 3;
+        if (QByteArray(page) == "OverviewPage" && window->width() > 900) {
+            // The overview needs no scrolling, not even with the notice of a running game.
+            const QSize before = window->size();
+            for (const QSize size : {QSize(1120, 760), QSize(1000, 720)}) {
+                window->resize(size);
+                QTest::qWait(300);
+                const auto *view = findItem(window->contentItem(), "page")->property("item").value<QQuickItem *>();
+                const double needed = view->property("contentHeight").toDouble();
+                fprintf(stderr, "overview: needs %.0f of %.0f\n", needed, view->height());
+                window->grabWindow().save(out.filePath(QString("OverviewPage-%1.png").arg(size.width())));
+                if (needed > view->height())
+                    return 15;
+            }
+            window->resize(before);
+            QTest::qWait(300);
+        }
         if (QByteArray(page) == "KeyboardPage") {
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)

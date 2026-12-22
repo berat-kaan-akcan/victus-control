@@ -90,6 +90,7 @@ Window {
         Loader {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            objectName: "page"
             source: root.currentPage + ".qml"
         }
     }

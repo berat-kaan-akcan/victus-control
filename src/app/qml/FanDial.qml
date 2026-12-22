@@ -70,7 +70,7 @@ Item {
 
     // Scale in thousands, like the rev counter in a car.
     Repeater {
-        model: 6
+        model: root.width < 165 ? [] : 6 // too crowded on a small dial
         Txt {
             required property int index
             readonly property point at: root.pointAt(root.angleFor(index * 1000), root.arcRadius - root.thickness / 2 - 15)

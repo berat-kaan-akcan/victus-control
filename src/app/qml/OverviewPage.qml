@@ -5,17 +5,22 @@ import VictusKontrol
 PageFrame {
     id: root
     readonly property var now: Backend.now
-    readonly property bool wide: width > 860
-    readonly property int dialSize: Math.min(210, (width - 48) / 2)
+    readonly property bool wide: width > 780
+    // The whole page fits the window without scrolling, so the dials give way first.
+    readonly property int noticeHeight: (model.visible ? model.height + 20 : 0) + (game.visible ? game.height + 20 : 0)
+    readonly property int dialSize: !wide ? Math.min(210, (width - 48) / 2)
+        : Math.max(140, Math.min(210, (width - 432) / 2, (height - noticeHeight - 545) / 0.87))
 
     title: "Genel"
 
     Notice {
+        id: model
         problem: true
         text: root.now.supported === false ? "Bu bilgisayar desteklenen model değil (kart 8BBE bekleniyordu). Yalnızca ölçümler gösterilir." : ""
     }
 
     Notice {
+        id: game
         text: Backend.game.game ? "Oyun modu: " + Backend.game.game + " açık." + (Backend.game.performance ? " Oyun kapanınca önceki güç moduna dönülür." : "") : ""
     }
 
@@ -35,8 +40,9 @@ PageFrame {
     component SourceRow: SettingRow {
         id: sourceRow
         required property string source
+        required property string name
         property bool active: false
-        detail: active ? "Şu an bu kullanılıyor" : ""
+        title: active ? name + " (şu an)" : name
         Segmented {
             objectName: sourceRow.source + "Modes"
             current: Backend.sourceModes[sourceRow.source]
@@ -65,6 +71,7 @@ PageFrame {
         Sparkline {
             Layout.fillWidth: true
             Layout.topMargin: 12
+            Layout.preferredHeight: root.wide ? Math.max(24, Math.min(56, root.dialSize * 0.87 - 126)) : 56
             values: part.history
             unit: " °C"
             Accessible.name: part.title + " sıcaklığı, son 2 dakika"
@@ -94,7 +101,6 @@ PageFrame {
     RowLayout {
         visible: root.wide
         Layout.fillWidth: true
-        Layout.topMargin: 12
         spacing: 28
         CpuPart {}
         Dials {}
@@ -113,39 +119,47 @@ PageFrame {
         }
     }
 
+    component Reading: ColumnLayout {
+        id: reading
+        property string title
+        property string figure
+        property string detail
+        property real share: -1 // below 0: no bar
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignTop
+        spacing: 8
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Txt { Layout.alignment: Qt.AlignBaseline; text: reading.title; color: Theme.muted }
+            Txt { Layout.alignment: Qt.AlignBaseline; text: reading.figure; size: Theme.title; font.weight: Font.Medium }
+            Txt { Layout.fillWidth: true; Layout.alignment: Qt.AlignBaseline; text: reading.detail; size: Theme.small; color: Theme.muted; horizontalAlignment: Text.AlignRight }
+        }
+        Meter { visible: reading.share >= 0; share: reading.share }
+    }
     Panel {
-        Layout.topMargin: 12
+        padding: 16
         GridLayout {
             Layout.fillWidth: true
             columns: root.wide ? 3 : 1
             columnSpacing: 32
-            rowSpacing: 20
+            rowSpacing: 16
             uniformCellWidths: true
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                spacing: 10
-                Fact {
-                    title: "Bellek"
-                    value: Theme.size(root.now.memUsed)
-                    detail: Theme.size(root.now.memTotal) + " içinden"
-                }
-                Meter { share: (root.now.memUsed ?? 0) / (root.now.memTotal ?? 1) }
+            Reading {
+                title: "Bellek"
+                figure: Theme.size(root.now.memUsed)
+                detail: "/ " + Theme.size(root.now.memTotal)
+                share: (root.now.memUsed ?? 0) / (root.now.memTotal ?? 1)
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                spacing: 10
-                Fact {
-                    title: "Pil"
-                    value: Theme.percent(root.now.batteryPercent)
-                    detail: "Pil sağlığı " + Theme.percent(root.now.batteryHealth)
-                }
-                Meter { share: (root.now.batteryPercent ?? 0) / 100 }
+            Reading {
+                title: "Pil"
+                figure: Theme.percent(root.now.batteryPercent)
+                detail: "Sağlığı " + Theme.percent(root.now.batteryHealth)
+                share: (root.now.batteryPercent ?? 0) / 100
             }
-            Fact {
+            Reading {
                 title: "SSD"
-                value: Theme.dash(root.now.nvmeTemp, " °C")
+                figure: Theme.dash(root.now.nvmeTemp, " °C")
                 detail: "Disk sıcaklığı"
             }
         }
@@ -153,9 +167,31 @@ PageFrame {
 
     Panel {
         visible: Backend.sourceModes.plugged !== undefined
-        Txt { Layout.fillWidth: true; text: "Fişe göre mod"; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
-        SourceRow { source: "plugged"; title: "Şarjda"; active: root.now.plugged === true }
-        SourceRow { source: "battery"; title: "Pilde"; active: root.now.plugged === false }
+        padding: 16
+        GridLayout {
+            Layout.fillWidth: true
+            columns: root.wide ? 2 : 1
+            columnSpacing: 16
+            rowSpacing: 4
+            Txt { text: "Fişe göre mod"; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
+            Txt {
+                Layout.fillWidth: true
+                size: Theme.small
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+                horizontalAlignment: root.wide ? Text.AlignRight : Text.AlignLeft
+                text: "Fişi takıp çıkarınca mod kendiliğinden değişir, pencere kapalıyken de"
+            }
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: root.wide ? 2 : 1
+            columnSpacing: 24
+            rowSpacing: 12
+            uniformCellWidths: true
+            SourceRow { source: "plugged"; name: "Şarjda"; active: root.now.plugged === true }
+            SourceRow { source: "battery"; name: "Pilde"; active: root.now.plugged === false }
+        }
         SettingRow {
             title: "Pilde ekranı 60 Hz yap"
             detail: "Pil daha uzun gider. Şarja takınca 144 Hz'e döner"
@@ -164,13 +200,6 @@ PageFrame {
                 Accessible.name: "Pilde ekranı 60 Hz yap"
                 onClicked: Backend.setSlowScreenOnBattery(checked)
             }
-        }
-        Txt {
-            Layout.fillWidth: true
-            size: Theme.small
-            color: Theme.muted
-            wrapMode: Text.WordWrap
-            text: "Fişi takıp çıkarınca mod kendiliğinden değişir, bu pencere kapalıyken de. Yukarıdaki düğmelerle yaptığın seçim bir sonraki değişime kadar geçerlidir."
         }
     }
 }
