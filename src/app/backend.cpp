@@ -47,6 +47,13 @@ QDBusMessage systemdCall(const QString &method)
                                           "org.freedesktop.systemd1.Manager", method);
 }
 
+void switchUnit(const QString &unit, bool on)
+{
+    QDBusMessage call = systemdCall(on ? "StartUnit" : "StopUnit");
+    call << unit << "replace";
+    QDBusConnection::sessionBus().asyncCall(call);
+}
+
 template<typename T>
 void put(QVariantMap &m, const char *key, const std::optional<T> &v)
 {
@@ -101,6 +108,7 @@ Backend::Backend(QObject *parent)
     connect(&m_limitTimer, &QTimer::timeout, this, &Backend::applyMemoryLimits);
     m_unitDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/systemd/user";
     switchWatcher();
+    switchUnit("victus-tray.service", m_settings.trayIcon);
     readVersions();
     setActive(true);
 }
@@ -229,9 +237,7 @@ void Backend::applyMemoryLimits()
 // The watcher is a small process of its own, so it works while this window is closed.
 void Backend::switchWatcher()
 {
-    QDBusMessage call = systemdCall(watcherNeeded(m_settings) ? "StartUnit" : "StopUnit");
-    call << "victus-memory.service" << "replace";
-    QDBusConnection::sessionBus().asyncCall(call);
+    switchUnit("victus-memory.service", watcherNeeded(m_settings));
 }
 
 void Backend::refreshGame()
@@ -298,6 +304,8 @@ QVariantMap Backend::settings() const
         {"memoryPressureAction", s.memoryPressureAction},
         {"showDropCaches", s.showDropCaches},
         {"updateMode", s.updateMode},
+        {"trayIcon", s.trayIcon},
+        {"trayShows", s.trayShows},
         {"cpuLimit", s.cpuLimit},
         {"cpuWatts", s.cpuWatts},
         {"cpuWattsBattery", s.cpuWattsBattery},
@@ -333,6 +341,8 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "memoryPressureAction") s.memoryPressureAction = value.toString();
     else if (key == "showDropCaches") s.showDropCaches = value.toBool();
     else if (key == "updateMode") s.updateMode = value.toString();
+    else if (key == "trayIcon") s.trayIcon = value.toBool();
+    else if (key == "trayShows") s.trayShows = value.toString();
     else if (key == "cpuLimit") s.cpuLimit = value.toBool();
     else if (key == "cpuWatts") s.cpuWatts = value.toInt();
     else if (key == "cpuWattsBattery") s.cpuWattsBattery = value.toInt();
@@ -385,6 +395,8 @@ void Backend::store(const Settings &s)
     Q_EMIT settingsChanged();
     if (watcherNeeded(m_settings) != watcherNeeded(before))
         switchWatcher();
+    if (m_settings.trayIcon != before.trayIcon)
+        switchUnit("victus-tray.service", m_settings.trayIcon);
     const auto game = [](const Settings &v) {
         return std::tuple(v.gameMode, v.gamePerformance, v.gameFan, v.gameOnBattery, v.gameApps, v.notGames);
     };
@@ -437,15 +449,17 @@ void Backend::refreshService()
         const bool running = !reply.isError();
         const QVariantMap status = running
             ? QJsonDocument::fromJson(reply.value().toUtf8()).object().toVariantMap() : QVariantMap();
-        if (running && !m_serviceRunning) {
-            // The service is the truth: opening the window must never change the fan mode.
-            if (status["fanMode"].toString() != m_settings.fanMode) {
-                m_settings.fanMode = status["fanMode"].toString();
-                m_settings = sanitized(m_settings);
-                Q_EMIT settingsChanged();
-            }
-            m_sendTimer.start(); // hand over choices made while the service was not running
+        // The service is the truth: opening the window must never change the fan mode, and the icon beside
+        // the clock can change it while the window is open.
+        const bool changedElsewhere = status["fanMode"] != m_service["fanMode"] && !m_sendTimer.isActive();
+        if (running && (!m_serviceRunning || changedElsewhere) && status["fanMode"].toString() != m_settings.fanMode) {
+            m_settings.fanMode = status["fanMode"].toString();
+            m_settings = sanitized(m_settings);
+            saveSettings(m_settingsPath, m_settings);
+            Q_EMIT settingsChanged();
         }
+        if (running && !m_serviceRunning)
+            m_sendTimer.start(); // hand over choices made while the service was not running
         if (running != m_serviceRunning || status != m_service) {
             m_serviceRunning = running;
             m_service = status;

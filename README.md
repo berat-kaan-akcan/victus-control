@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.8.1).
+Geliştirme aşamasında (0.9.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -18,6 +18,7 @@ Geliştirme aşamasında (0.8.1).
 | Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Çalışıyor, ölçülen devir seçilenden yaklaşık 100 sapabilir |
 | Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
+| Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
@@ -59,6 +60,12 @@ Tanınan oyunlar:
 Tanınmayan bir uygulama Oyun modu sayfasından eklenebilir, yanlış tanınan biri listeden çıkarılabilir.
 
 ![Oyun modu sayfası](docs/gorseller/oyun.png)
+
+## Saatin yanındaki simge
+
+İşlemci sıcaklığını güç modunun renginde gösterir: Sessiz yeşil, Dengeli mavi, Performans turuncu. 90 °C ve üstünde sarı olur. Sağ tıklayınca güç ve fan modu değişir, tıklayınca pencere açılır. Ayrı ve küçük bir işlemdir (`victus-tray`), pencere kapalıyken de çalışır. Ayarlardan kapatılabilir.
+
+![Simge örnekleri](docs/gorseller/simge.png)
 
 ## Güç sınırı
 

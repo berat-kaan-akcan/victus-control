@@ -27,6 +27,8 @@ struct Settings {
     QString memoryPressureAction = QStringLiteral("notify"); // notify | limit | nothing
     bool showDropCaches = false;
     QString updateMode = QStringLiteral("full");             // full | selected
+    bool trayIcon = true;
+    QString trayShows = QStringLiteral("temp");              // temp | logo
     bool cpuLimit = false;
     int cpuWatts = 45;                                       // plugged in
     int cpuWattsBattery = 25;

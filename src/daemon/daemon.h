@@ -34,6 +34,8 @@ public Q_SLOTS:
     // JSON settings; returns an empty string or what went wrong.
     Q_SCRIPTABLE QString ApplySettings(const QString &json);
     Q_SCRIPTABLE QString Status();
+    // Changes only the fan mode, for callers that do not know the other settings. Ends a game's own mode.
+    Q_SCRIPTABLE QString SetFanMode(const QString &mode);
     // fixed | curve | max for as long as the caller stays on the bus, empty to end it. Never stored.
     Q_SCRIPTABLE QString SetGameFans(const QString &mode);
     void onPrepareForSleep(bool goingToSleep);

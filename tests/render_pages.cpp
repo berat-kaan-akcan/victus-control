@@ -2,6 +2,8 @@
 #include "ui.h"
 #include "updater.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QGuiApplication>
 #include <QDir>
 #include <QFile>
@@ -186,6 +188,14 @@ int main(int argc, char **argv)
         return 12;
     QTest::qWait(200);
     window->grabWindow().save(out.filePath("PowerPage-limits.png"));
+    // The icon beside the clock changes the mode behind the window's back; the window has to follow.
+    QDBusMessage other = QDBusMessage::createMethodCall("org.victuskontrol.Daemon", "/org/victuskontrol/Daemon",
+                                                        "org.victuskontrol.Daemon1", "SetFanMode");
+    other << "curve";
+    QDBusConnection::systemBus().call(other);
+    if (!QTest::qWaitFor([&] { return backend->settings()["fanMode"] == "curve"; }, 4000))
+        return 13;
+    backend->set("fanMode", "fixed");
     // The game's fan mode reaches the service, a mode picked by hand ends it, and "not a game" ends the rest.
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("GamesPage")));
     backend->set("gameFan", "max");

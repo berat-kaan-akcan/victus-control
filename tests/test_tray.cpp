@@ -1,0 +1,81 @@
+#include "badge.h"
+#include "fixture.h"
+#include "tray.h"
+
+#include <QAction>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QPainter>
+#include <QProcess>
+
+// Runs on a private bus with the real service on fake hardware.
+class TestTray : public QObject {
+    Q_OBJECT
+    FakeRoot m_root;
+    QProcess m_daemon;
+    QByteArray fanFile() {
+        QFile f(m_root.path() + "/sys/class/hwmon/hwmon4/pwm1_enable");
+        return f.open(QIODevice::ReadOnly) ? f.readAll().trimmed() : QByteArray();
+    }
+private slots:
+    void initTestCase() {
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
+        qputenv("XDG_CONFIG_HOME", (m_root.path() + "/config").toUtf8());
+        m_root.write("sys/class/dmi/id/board_name", "8BBE\n");
+        m_root.write("sys/class/hwmon/hwmon4/name", "hp\n");
+        for (const char *f : {"pwm1_enable", "pwm1", "pwm2"})
+            m_root.write(QString("sys/class/hwmon/hwmon4/") + f, "2\n");
+        m_root.write("sys/class/hwmon/hwmon4/fan1_input", "2200\n");
+        m_root.write("sys/class/hwmon/hwmon4/fan2_input", "2300\n");
+        m_root.write("sys/class/hwmon/hwmon7/name", "coretemp\n");
+        m_root.write("sys/class/hwmon/hwmon7/temp1_label", "Package id 0\n");
+        m_root.write("sys/class/hwmon/hwmon7/temp1_input", "52400\n");
+        m_root.write("sys/firmware/acpi/platform_profile", "performance\n");
+        m_daemon.start(qEnvironmentVariable("VICTUSD"), {"--session", "--root", m_root.path(), "--state", m_root.path() + "/s.json"});
+        QTRY_VERIFY(QDBusConnection::sessionBus().interface()->isServiceRegistered("org.victuskontrol.Daemon"));
+    }
+    void cleanupTestCase() {
+        m_daemon.terminate();
+        m_daemon.waitForFinished();
+    }
+    void showsAndSwitches() {
+        Tray t(m_root.path());
+        QAction *automatic = t.menu().findChild<QAction *>("fan:auto"), *max = t.menu().findChild<QAction *>("fan:max");
+        QVERIFY(automatic && max);
+        QTRY_VERIFY(automatic->isChecked() && max->isEnabled());
+        QVERIFY(t.menu().findChild<QAction *>("power:performance")->isChecked());
+        QCOMPARE(t.toolTip(), "İşlemci 52 °C\nFanlar 2200 / 2300 devir\nPerformans modu, fanlar otomatik");
+        max->trigger();
+        QTRY_COMPARE(fanFile(), "0");
+        QTRY_VERIFY(t.toolTip().endsWith("fanlar tam hızda"));
+    }
+    void badgesLookRight() {
+        const auto plate = [](std::optional<int> temp, const char *profile) {
+            return badge(temp, profile, 44).toImage().pixelColor(22, 4).name();
+        };
+        QCOMPARE(plate(52, "low-power"), "#5ed3b3");
+        QCOMPARE(plate(52, "balanced"), "#6ea8ff");
+        QCOMPARE(plate(52, "performance"), "#ff8466");
+        QCOMPARE(plate(95, "performance"), "#ffc857");
+        QVERIFY(badge(52, "", 44).toImage() != badge(53, "", 44).toImage());
+        QVERIFY(!badge({}, "", 22).isNull());
+        if (const QString out = qEnvironmentVariable("BADGES"); !out.isEmpty()) {
+            QImage sheet(640, 90, QImage::Format_RGB32);
+            QPainter p(&sheet);
+            p.fillRect(0, 0, 320, 90, QColor("#eff0f1"));
+            p.fillRect(320, 0, 320, 90, QColor("#1b1e20"));
+            for (int half : {0, 320}) {
+                int x = half + 8;
+                for (const auto &[temp, profile] : QList<std::pair<int, QString>>{{48, "low-power"}, {61, "balanced"}, {77, "performance"}, {97, "performance"}, {100, "balanced"}}) {
+                    p.drawPixmap(x, 8, badge(temp, profile, 22));
+                    p.drawPixmap(x, 38, badge(temp, profile, 44));
+                    x += 56;
+                }
+            }
+            p.end();
+            sheet.save(out);
+        }
+    }
+};
+QTEST_MAIN(TestTray)
+#include "test_tray.moc"

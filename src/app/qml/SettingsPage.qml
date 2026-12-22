@@ -9,6 +9,25 @@ PageFrame {
 
     component Heading: Txt { Layout.fillWidth: true; Layout.topMargin: 8; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
 
+    Heading { text: "Saatin yanındaki simge" }
+    Panel {
+        SettingRow {
+            title: "Simgeyi göster"
+            detail: "Sağ tıklayınca güç ve fan modu değişir. Pencere kapalıyken de durur"
+            Toggle { objectName: "trayIcon"; checked: root.s.trayIcon; Accessible.name: "Simgeyi göster"; onClicked: Backend.set("trayIcon", checked) }
+        }
+        SettingRow {
+            visible: root.s.trayIcon
+            title: "Simgede ne görünsün"
+            detail: root.s.trayShows === "temp" ? "İşlemci sıcaklığı, güç modunun renginde" : "Yalnızca uygulamanın simgesi"
+            Segmented {
+                current: root.s.trayShows
+                options: [{ value: "temp", text: "Sıcaklık" }, { value: "logo", text: "Simge" }]
+                onPicked: v => Backend.set("trayShows", v)
+            }
+        }
+    }
+
     Heading { text: "Fan güvenliği" }
     Panel {
         SettingRow {

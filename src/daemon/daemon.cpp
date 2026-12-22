@@ -161,6 +161,20 @@ void Daemon::endGameFans()
     m_gameFans.clear();
 }
 
+QString Daemon::SetFanMode(const QString &mode)
+{
+    if (!QStringList{"auto", "fixed", "curve", "max"}.contains(mode))
+        return QStringLiteral("unknown fan mode");
+    if (!callerMayChange())
+        return QStringLiteral("not authorized");
+    endGameFans();
+    m_settings.fanMode = mode;
+    if (!saveSettings(m_options.statePath, m_settings))
+        qWarning("could not save %s", qPrintable(m_options.statePath));
+    tick();
+    return m_error;
+}
+
 QString Daemon::SetGameFans(const QString &mode)
 {
     if (!QStringList{"", "fixed", "curve", "max"}.contains(mode))
