@@ -40,6 +40,28 @@ private slots:
         QCOMPARE(k.apply(s), "");
         QCOMPARE(slurp(r.path() + "/" + kLeds + "hp::kbd_zoned_backlight-left/brightness"), "0");
     }
+    void effectFramesTouchOnlyTheColour() {
+        FakeRoot r;
+        const QString dir = r.path() + "/" + kLeds + "hp::kbd_backlight";
+        addZone(r, "hp::kbd_backlight");
+        KeyboardLight k(r.path());
+        k.paint(0x0000ff); // nothing applied yet
+        QCOMPARE(slurp(dir + "/brightness"), "0");
+        QCOMPARE(k.apply(Settings(), 0x102030), "");
+        QCOMPARE(slurp(dir + "/multi_intensity"), "16 32 48");
+        r.write(kLeds + "hp::kbd_backlight/brightness", "7");
+        k.paint(0x112131);
+        QCOMPARE(slurp(dir + "/multi_intensity"), "17 33 49");
+        QCOMPARE(slurp(dir + "/brightness"), "7");
+        QCOMPARE(k.apply(Settings(), 0x122232), ""); // the regular check does not undo a dimmed light either
+        QCOMPARE(slurp(dir + "/multi_intensity"), "18 34 50");
+        QCOMPARE(slurp(dir + "/brightness"), "7");
+        r.write(kLeds + "hp::kbd_backlight/multi_intensity", "1 1 1");
+        k.paint(0x122232); // the same again is not written
+        QCOMPARE(slurp(dir + "/multi_intensity"), "1 1 1");
+        QCOMPARE(k.apply(Settings()), ""); // the end of an effect brings the chosen colour back
+        QCOMPARE(slurp(dir + "/multi_intensity"), "255 255 255");
+    }
     void appliesWhenDriverAppears() {
         FakeRoot r;
         KeyboardLight k(r.path());

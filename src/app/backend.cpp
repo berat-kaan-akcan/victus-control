@@ -293,6 +293,9 @@ QVariantMap Backend::settings() const
         {"keyboardOn", s.keyboardOn},
         {"keyboardBrightness", s.keyboardBrightness},
         {"keyboardColor", s.keyboardColor},
+        {"keyboardEffect", s.keyboardEffect},
+        {"keyboardSpeed", s.keyboardSpeed},
+        {"keyboardEffectOnBattery", s.keyboardEffectOnBattery},
         {"fanFailsafe", s.fanFailsafe},
         {"fanMode", s.fanMode},
         {"fixedRpm1", s.fixedRpm1},
@@ -323,6 +326,14 @@ QVariantMap Backend::settings() const
     };
 }
 
+QColor Backend::keyboardColorAt(double seconds)
+{
+    const QString effect = LightEffect::active(m_settings, m_now.value("plugged", true).toBool());
+    const QVariant temp = m_now.value("cpuTemp");
+    return QColor::fromRgb(m_effect.color(m_settings, effect, seconds,
+                                          temp.isValid() ? std::optional(temp.toDouble()) : std::nullopt));
+}
+
 void Backend::set(const QString &key, const QVariant &value)
 {
     Settings s = m_settings;
@@ -332,6 +343,9 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "keyboardOn") s.keyboardOn = value.toBool();
     else if (key == "keyboardBrightness") s.keyboardBrightness = value.toInt();
     else if (key == "keyboardColor") s.keyboardColor = value.toString();
+    else if (key == "keyboardEffect") s.keyboardEffect = value.toString();
+    else if (key == "keyboardSpeed") s.keyboardSpeed = value.toString();
+    else if (key == "keyboardEffectOnBattery") s.keyboardEffectOnBattery = value.toBool();
     else if (key == "fanFailsafe") s.fanFailsafe = value.toString();
     else if (key == "fanMode") s.fanMode = value.toString();
     else if (key == "linkFans") s.linkFans = value.toBool();

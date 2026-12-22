@@ -6,6 +6,7 @@ Item {
     id: root
     property color light: "white"
     property real level: 1 // 0 is off
+    property bool moving: false // an effect changes the light many times a second
     readonly property var rows: [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
         [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
@@ -15,7 +16,9 @@ Item {
     ]
     readonly property real gap: 5
     readonly property real unit: width / 15
-    readonly property color glow: Qt.tint(Theme.raised, Qt.alpha(light, level === 0 ? 0 : 0.25 + 0.75 * level))
+    // A dim light fades into the unlit key instead of turning black.
+    readonly property color fullLight: Qt.hsva(Math.max(0, light.hsvHue), light.hsvSaturation, 1, 1)
+    readonly property color glow: Qt.tint(Theme.raised, Qt.alpha(fullLight, level === 0 ? 0 : (0.25 + 0.75 * level) * light.hsvValue))
 
     implicitHeight: unit * 0.82 * rows.length
     Accessible.ignored: true
@@ -45,7 +48,7 @@ Item {
                                 radius: 1.5
                                 color: root.glow
                             }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on border.color { enabled: !root.moving; ColorAnimation { duration: 150 } }
                         }
                     }
                 }

@@ -144,6 +144,23 @@ int main(int argc, char **argv)
             fprintf(stderr, "swatch: %s\n", qPrintable(backend->settings()["keyboardColor"].toString()));
             if (backend->settings()["keyboardColor"].toString() != "#ff0000")
                 return 8;
+            for (const char *effect : {"breathe", "temperature", "cycle"}) {
+                QQuickItem *choice = findItem(window->contentItem(), QString("choice-") + effect);
+                if (!choice)
+                    return 14;
+                reveal(window, choice);
+                QTest::mouseClick(window, Qt::LeftButton, {}, choice->mapToScene({20, 20}).toPoint());
+                QTest::qWait(500);
+                if (backend->settings()["keyboardEffect"].toString() != effect)
+                    return 14;
+                window->grabWindow().save(out.filePath(QString("KeyboardPage-%1.png").arg(effect)));
+            }
+            const QQuickItem *preview = findItem(window->contentItem(), "keyboardPreview");
+            const QVariant before = preview->property("light");
+            QTest::qWait(600);
+            fprintf(stderr, "cycle: %s -> %s\n", qPrintable(before.toString()), qPrintable(preview->property("light").toString()));
+            if (preview->property("light") == before)
+                return 14; // the drawing stands still
         }
         if (QByteArray(page) == "FansPage") {
             if (!dragWorks(window, backend))

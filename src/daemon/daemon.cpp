@@ -31,6 +31,7 @@ Daemon::Daemon(Options o)
 {
     m_timer.setInterval(kTickMs);
     connect(&m_timer, &QTimer::timeout, this, &Daemon::tick);
+    connect(&m_effectTimer, &QTimer::timeout, this, [this] { m_keyboard.paint(effectColor()); });
     connect(&m_smi, &QProcess::finished, this, [this](int code) {
         m_gpu = code == 0 ? parseNvidiaSmi(m_smi.readAllStandardOutput()) : GpuReading();
     });
@@ -50,6 +51,9 @@ void Daemon::start()
 void Daemon::stop()
 {
     m_timer.stop();
+    m_effectTimer.stop();
+    if (std::exchange(m_effectName, QStringLiteral("none")) != "none")
+        m_keyboard.apply(m_settings); // not frozen in the middle of a dim moment
     m_fans.forget();
     m_fans.apply({});
 }
@@ -63,6 +67,28 @@ void Daemon::applyCharge(const Snapshot &s)
     m_plugged = s.plugged;
     m_chargePaused = m_chargePolicy.pause(m_settings, s.batteryPercent);
     m_chargeError = m_charge.apply(m_chargePaused, verify);
+}
+
+int Daemon::effectColor()
+{
+    return m_effect.color(m_settings, m_effectName, m_sinceEffect.elapsed() / 1000.0, m_cpuTemp);
+}
+
+void Daemon::lightKeyboard(const Snapshot &s)
+{
+    m_cpuTemp = s.cpuTemp;
+    const QString effect = LightEffect::active(m_settings, s.plugged.value_or(true));
+    if (effect != m_effectName || !m_sinceEffect.isValid()) {
+        m_effectName = effect;
+        m_effect = {};
+        m_sinceEffect.start();
+    }
+    m_keyboardError = m_keyboard.apply(m_settings, effectColor());
+    const int frame = m_keyboard.present() ? LightEffect::frameMs(effect) : 0;
+    if (!frame)
+        m_effectTimer.stop();
+    else if (!m_effectTimer.isActive() || m_effectTimer.interval() != frame)
+        m_effectTimer.start(frame);
 }
 
 QString Daemon::problem() const
@@ -119,7 +145,7 @@ void Daemon::tick()
     if (!m_error.isEmpty())
         qWarning("fan control: %s", qPrintable(m_error));
     applyCharge(s);
-    m_keyboardError = m_keyboard.apply(m_settings);
+    lightKeyboard(s);
     m_powerError = m_power.apply(!m_settings.cpuLimit ? std::nullopt
         : std::optional(s.plugged.value_or(true) ? m_settings.cpuWatts : m_settings.cpuWattsBattery));
     limitGpu(s.gpuAsleep);
@@ -209,6 +235,7 @@ QString Daemon::Status()
         {"error", problem()},
         {"charge", !m_charge.present() ? "missing" : m_chargePaused ? "paused" : "auto"},
         {"keyboard", m_keyboard.present()},
+        {"keyboardEffect", m_effectName},
         {"cpuLimit", !m_power.present() ? "missing" : m_settings.cpuLimit ? "on" : "off"},
         {"gpuLimit", m_gpuLimit},
         {"powerError", !m_powerError.isEmpty() ? m_powerError : m_gpuLimitError},

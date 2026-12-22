@@ -81,6 +81,9 @@ Settings sanitized(Settings s)
     s.keyboardBrightness = std::clamp(s.keyboardBrightness, 10, 100);
     static const QRegularExpression color("\\A#[0-9a-fA-F]{6}\\z");
     s.keyboardColor = color.match(s.keyboardColor).hasMatch() ? s.keyboardColor.toLower() : Settings().keyboardColor;
+    oneOf(s.keyboardEffect, {"none", "breathe", "cycle", "temperature"});
+    if (!QStringList{"slow", "fast"}.contains(s.keyboardSpeed))
+        s.keyboardSpeed = "normal";
     oneOf(s.fanFailsafe, {"auto", "max"});
     oneOf(s.fanMode, {"auto", "fixed", "curve", "max"});
     oneOf(s.memoryPressureAction, {"notify", "limit", "nothing"});
@@ -116,6 +119,9 @@ Settings settingsFromJson(const QByteArray &json)
     s.keyboardOn = o["keyboardOn"].toBool(s.keyboardOn);
     s.keyboardBrightness = o["keyboardBrightness"].toInt(s.keyboardBrightness);
     s.keyboardColor = o["keyboardColor"].toString(s.keyboardColor);
+    s.keyboardEffect = o["keyboardEffect"].toString(s.keyboardEffect);
+    s.keyboardSpeed = o["keyboardSpeed"].toString(s.keyboardSpeed);
+    s.keyboardEffectOnBattery = o["keyboardEffectOnBattery"].toBool(s.keyboardEffectOnBattery);
     s.fanFailsafe = o["fanFailsafe"].toString(s.fanFailsafe);
     s.fanMode = o["fanMode"].toString(s.fanMode);
     s.fixedRpm1 = o["fixedRpm1"].toInt(s.fixedRpm1);
@@ -156,6 +162,9 @@ QByteArray settingsToJson(const Settings &in)
         {"keyboardOn", s.keyboardOn},
         {"keyboardBrightness", s.keyboardBrightness},
         {"keyboardColor", s.keyboardColor},
+        {"keyboardEffect", s.keyboardEffect},
+        {"keyboardSpeed", s.keyboardSpeed},
+        {"keyboardEffectOnBattery", s.keyboardEffectOnBattery},
         {"fanFailsafe", s.fanFailsafe},
         {"fanMode", s.fanMode},
         {"fixedRpm1", s.fixedRpm1},

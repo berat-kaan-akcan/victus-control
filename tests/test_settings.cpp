@@ -64,6 +64,19 @@ private slots:
         QCOMPARE(sanitized(s).keyboardColor, "#ff8800");
         QCOMPARE(sanitized(s).keyboardBrightness, 10);
     }
+    void keyboardEffectSurvivesAndIsChecked() {
+        QCOMPARE(Settings().keyboardEffect, "none");
+        QVERIFY(!Settings().keyboardEffectOnBattery);
+        Settings s;
+        s.keyboardEffect = "breathe";
+        s.keyboardSpeed = "slow";
+        s.keyboardEffectOnBattery = true;
+        QCOMPARE(settingsFromJson(settingsToJson(s)), s);
+        s.keyboardEffect = "disco";
+        s.keyboardSpeed = "warp";
+        QCOMPARE(sanitized(s).keyboardEffect, "none");
+        QCOMPARE(sanitized(s).keyboardSpeed, "normal");
+    }
     void startStaysBelowStop() {
         Settings s;
         s.chargeStop = 80;

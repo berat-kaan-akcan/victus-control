@@ -33,6 +33,7 @@ Rectangle {
             T.AbstractButton {
                 id: button
                 required property var modelData
+                objectName: "choice-" + modelData.value
                 readonly property bool selected: root.current === modelData.value
                 readonly property color ink: selected ? (root.strong ? Theme.ink : Theme.text) : Theme.muted
 

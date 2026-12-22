@@ -72,4 +72,13 @@ kill -KILL $PID; wait $PID 2>/dev/null; : >$R/smi.log; SERVICE_RESULT=signal fai
 is "a crash lifts both" "$(watts) $(cat $R/smi.log)" "115 -rgc"
 run; sleep 0.3; is "they come back" "$(watts)" 20
 : >$R/smi.log; call ApplySettings '{}' >/dev/null; sleep 0.3; is "switching off lifts both" "$(watts) $(cat $R/smi.log)" "115 -rgc"
+# Keyboard effects: the colour moves, the brightness does not, and it stops on battery.
+colours() { for i in 1 2 3 4 5 6 7 8; do echo "$(cat $L/multi_intensity)"; sleep 0.12; done | sort -u | wc -l; }
+echo 1 >$AC/online; sleep 2.3
+call ApplySettings '{"keyboardEffect":"breathe","keyboardSpeed":"fast","keyboardColor":"#ff0000","keyboardBrightness":60}' >/dev/null
+N=$(colours); is "the light breathes" "$((N >= 5)) $(cat $L/brightness)" "1 153"
+is "in the chosen colour" "$(cut -d' ' -f2- $L/multi_intensity)" "0 0"
+echo 0 >$AC/online; sleep 2.3; is "and rests on battery" "$(colours) $(cat $L/multi_intensity)" "1 255 0 0"
+echo 1 >$AC/online; sleep 3.5; N=$(colours); is "goes on with the charger" "$((N >= 5))" 1
+kill -TERM $PID; wait $PID; is "stopping leaves the full light" "$(cat $L/multi_intensity)" "255 0 0"
 exit $fails

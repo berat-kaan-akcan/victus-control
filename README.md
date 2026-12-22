@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.9.0).
+Geliştirme aşamasında (0.10.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -19,7 +19,7 @@ Geliştirme aşamasında (0.9.0).
 | Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
 | İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
-| Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
+| Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
 | Sürücü sürümleri, güncelleme denetimi, güncellemeyi terminalde başlatma | Çalışıyor |
@@ -43,6 +43,16 @@ Bu komut iki paketi birden kurar: uygulama (`victus-kontrol`) ve sürücüler (`
 Paket, `victusd` fan servisini de başlatır. Uygulamada otomatik dışında bir fan modu seçilene kadar fanları bilgisayarın kendisi yönetir. Tek istisna, sıcaklık sınırı aşılınca fanların tam hıza çıkmasıdır.
 
 ![Fanlar sayfası](docs/gorseller/fanlar.png)
+
+## Klavye ışığı
+
+Işık sabit yanabilir ya da üç efektten biri seçilebilir:
+
+- **Yanıp sönme:** Seçilen renk yavaşça söner ve yeniden parlar.
+- **Renk geçişi:** Renkler sırayla birbirine dönüşür.
+- **Sıcaklık:** İşlemci 45 °C ve altındayken mavi, 90 °C ve üstünde kırmızı yanar, arada yeşil ve sarıdan geçer.
+
+İlk ikisinin hızı ayarlanır. Efekt pilde durur ve ışık seçilen renkte sabit kalır, istenirse pilde de sürer. Bu modelde klavyenin tamamı tek renk yanıyor, bu yüzden bölümlere ayrı renk veya dalga efekti yok.
 
 ![Klavye sayfası](docs/gorseller/klavye.png)
 

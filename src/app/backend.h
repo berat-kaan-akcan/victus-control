@@ -1,8 +1,10 @@
 #pragma once
+#include "lighteffect.h"
 #include "memory.h"
 #include "settings.h"
 #include "telemetry.h"
 
+#include <QColor>
 #include <QElapsedTimer>
 #include <QObject>
 #include <QProcess>
@@ -62,6 +64,9 @@ public:
     // yes | no | auto: does this application count as a game?
     Q_INVOKABLE void countAsGame(const QString &app, const QString &answer);
 
+    // The light as the service would show it, for the drawing of the keyboard.
+    Q_INVOKABLE QColor keyboardColorAt(double seconds);
+
     // 0 removes the limit.
     Q_INVOKABLE void setMemoryLimit(const QString &app, int mb);
     Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
@@ -97,6 +102,7 @@ private:
 
     Telemetry m_telemetry;
     Settings m_settings;
+    LightEffect m_effect;
     QString m_settingsPath, m_saveError;
     QTimer m_timer, m_sendTimer, m_limitTimer;
     bool m_serviceRunning = false;

@@ -2,6 +2,7 @@
 #include "charge.h"
 #include "fancontrol.h"
 #include "keyboard.h"
+#include "lighteffect.h"
 #include "powerlimit.h"
 #include "telemetry.h"
 
@@ -46,6 +47,8 @@ private:
     void pollGpu();
     void limitGpu(bool asleep);
     void applyCharge(const Snapshot &s);
+    void lightKeyboard(const Snapshot &s);
+    int effectColor();
     QString problem() const;
     bool callerMayChange();
 
@@ -64,6 +67,11 @@ private:
     std::optional<bool> m_plugged;
     int m_sinceChargeCheck = 0;
     KeyboardLight m_keyboard;
+    LightEffect m_effect;
+    QString m_effectName = QStringLiteral("none");
+    std::optional<double> m_cpuTemp;
+    QElapsedTimer m_sinceEffect;
+    QTimer m_effectTimer;
     QString m_chargeError, m_keyboardError;
     PowerLimit m_power;
     QString m_powerError, m_gpuLimitError;

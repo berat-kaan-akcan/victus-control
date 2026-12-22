@@ -16,6 +16,9 @@ struct Settings {
     bool keyboardOn = true;
     int keyboardBrightness = 100;                            // percent
     QString keyboardColor = QStringLiteral("#ffffff");
+    QString keyboardEffect = QStringLiteral("none");         // none | breathe | cycle | temperature
+    QString keyboardSpeed = QStringLiteral("normal");        // slow | normal | fast
+    bool keyboardEffectOnBattery = false;
     QString fanFailsafe = QStringLiteral("auto");            // auto | max
     QString fanMode = QStringLiteral("auto");                // auto | fixed | curve | max
     int fixedRpm1 = 3000;
