@@ -21,6 +21,7 @@ private slots:
         QCOMPARE(s.updateMode, "full");
         QVERIFY(s.gameMode && s.gamePerformance && s.gameNotify && !s.gameOnBattery);
         QCOMPARE(s.gameFan, "keep");
+        QVERIFY(!s.cpuLimit && !s.gpuLimit);
         QCOMPARE(sanitized(s), s);
     }
     void gameSettingsSurviveAndAreChecked() {
@@ -70,6 +71,18 @@ private slots:
         QCOMPARE(sanitized(s).chargeStart, 78);
         s.chargeStart = 10;
         QCOMPARE(sanitized(s).chargeStart, 60);
+    }
+    void powerLimitsStayInRange() {
+        Settings s;
+        s.cpuLimit = s.gpuLimit = true;
+        s.cpuWatts = 500;
+        s.cpuWattsBattery = 1;
+        s.gpuMaxMhz = 10;
+        const Settings r = settingsFromJson(settingsToJson(s));
+        QCOMPARE(r.cpuWatts, 55);
+        QCOMPARE(r.cpuWattsBattery, 15);
+        QCOMPARE(r.gpuMaxMhz, 1000);
+        QVERIFY(r.cpuLimit && r.gpuLimit);
     }
     void corruptFileGivesDefaults() {
         FakeRoot r;

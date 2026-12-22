@@ -27,6 +27,11 @@ struct Settings {
     QString memoryPressureAction = QStringLiteral("notify"); // notify | limit | nothing
     bool showDropCaches = false;
     QString updateMode = QStringLiteral("full");             // full | selected
+    bool cpuLimit = false;
+    int cpuWatts = 45;                                       // plugged in
+    int cpuWattsBattery = 25;
+    bool gpuLimit = false;
+    int gpuMaxMhz = 2000;
     bool gameMode = true;
     bool gamePerformance = true;
     QString gameFan = QStringLiteral("keep");                // keep | fixed | curve | max

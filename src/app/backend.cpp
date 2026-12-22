@@ -298,6 +298,11 @@ QVariantMap Backend::settings() const
         {"memoryPressureAction", s.memoryPressureAction},
         {"showDropCaches", s.showDropCaches},
         {"updateMode", s.updateMode},
+        {"cpuLimit", s.cpuLimit},
+        {"cpuWatts", s.cpuWatts},
+        {"cpuWattsBattery", s.cpuWattsBattery},
+        {"gpuLimit", s.gpuLimit},
+        {"gpuMaxMhz", s.gpuMaxMhz},
         {"gameMode", s.gameMode},
         {"gamePerformance", s.gamePerformance},
         {"gameFan", s.gameFan},
@@ -328,6 +333,11 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "memoryPressureAction") s.memoryPressureAction = value.toString();
     else if (key == "showDropCaches") s.showDropCaches = value.toBool();
     else if (key == "updateMode") s.updateMode = value.toString();
+    else if (key == "cpuLimit") s.cpuLimit = value.toBool();
+    else if (key == "cpuWatts") s.cpuWatts = value.toInt();
+    else if (key == "cpuWattsBattery") s.cpuWattsBattery = value.toInt();
+    else if (key == "gpuLimit") s.gpuLimit = value.toBool();
+    else if (key == "gpuMaxMhz") s.gpuMaxMhz = value.toInt();
     else if (key == "gameMode") s.gameMode = value.toBool();
     else if (key == "gamePerformance") s.gamePerformance = value.toBool();
     else if (key == "gameFan") s.gameFan = value.toString();

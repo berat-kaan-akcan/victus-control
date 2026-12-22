@@ -46,7 +46,7 @@ Window {
                         { page: "KeyboardPage", text: "Klavye", icon: "keyboard" },
                         { page: "BatteryPage", text: "Pil", icon: "battery" },
                         { page: "MemoryPage", text: "Bellek", icon: "memory" },
-                        { page: "GpuPage", text: "Ekran kartı", icon: "gpu" },
+                        { page: "PowerPage", text: "Güç", icon: "performance" },
                         { page: "DriversPage", text: "Sürücüler", icon: "drivers" },
                         { page: "SettingsPage", text: "Ayarlar", icon: "settings" }
                     ]

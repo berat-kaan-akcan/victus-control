@@ -1,5 +1,5 @@
 [Unit]
-Description=Victus Kontrol fan, battery and keyboard service
+Description=Victus Kontrol fan, battery, keyboard and power service
 ConditionPathExists=/sys/devices/platform/hp-wmi
 
 [Service]

@@ -88,6 +88,9 @@ Settings sanitized(Settings s)
     s.fixedRpm1 = std::clamp(s.fixedRpm1, 2000, 5800);
     s.fixedRpm2 = std::clamp(s.fixedRpm2, 2000, 5800);
     oneOf(s.updateMode, {"full", "selected"});
+    s.cpuWatts = std::clamp(s.cpuWatts, 15, 55);
+    s.cpuWattsBattery = std::clamp(s.cpuWattsBattery, 15, 55);
+    s.gpuMaxMhz = std::clamp(s.gpuMaxMhz, 1000, 2500);
     oneOf(s.gameFan, {"keep", "fixed", "curve", "max"});
     s.gameApps = sanitizedNames(s.gameApps);
     s.notGames = sanitizedNames(s.notGames);
@@ -123,6 +126,11 @@ Settings settingsFromJson(const QByteArray &json)
     s.memoryPressureAction = o["memoryPressureAction"].toString(s.memoryPressureAction);
     s.showDropCaches = o["showDropCaches"].toBool(s.showDropCaches);
     s.updateMode = o["updateMode"].toString(s.updateMode);
+    s.cpuLimit = o["cpuLimit"].toBool(s.cpuLimit);
+    s.cpuWatts = o["cpuWatts"].toInt(s.cpuWatts);
+    s.cpuWattsBattery = o["cpuWattsBattery"].toInt(s.cpuWattsBattery);
+    s.gpuLimit = o["gpuLimit"].toBool(s.gpuLimit);
+    s.gpuMaxMhz = o["gpuMaxMhz"].toInt(s.gpuMaxMhz);
     s.gameMode = o["gameMode"].toBool(s.gameMode);
     s.gamePerformance = o["gamePerformance"].toBool(s.gamePerformance);
     s.gameFan = o["gameFan"].toString(s.gameFan);
@@ -156,6 +164,11 @@ QByteArray settingsToJson(const Settings &in)
         {"memoryPressureAction", s.memoryPressureAction},
         {"showDropCaches", s.showDropCaches},
         {"updateMode", s.updateMode},
+        {"cpuLimit", s.cpuLimit},
+        {"cpuWatts", s.cpuWatts},
+        {"cpuWattsBattery", s.cpuWattsBattery},
+        {"gpuLimit", s.gpuLimit},
+        {"gpuMaxMhz", s.gpuMaxMhz},
         {"gameMode", s.gameMode},
         {"gamePerformance", s.gamePerformance},
         {"gameFan", s.gameFan},

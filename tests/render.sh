@@ -16,7 +16,9 @@ fake paru 'echo "some-tool-bin 2.0-1 -> 2.1-1"; exit 0'
 fake fwupdmgr 'echo "{\"Devices\":[{\"Name\":\"KIOXIA EXCERIA PRO SSD\",\"Version\":\"EIFA10.3\",\"Releases\":[{\"Version\":\"EIFA10.4\"}]}]}"'
 fake systemd-run 'printf "%s|" "$@" >>$CALLS; echo >>$CALLS'
 export HOME=$R/home; mkdir $HOME # settings of an earlier or parallel run must not leak in
-$D --session --root $R --state $R/state.json & PID=$!
+W=$R/sys/class/powercap/intel-rapl-mmio:0; mkdir -p $W; echo package-0 >$W/name; echo 115000000 | tee $W/constraint_{0,1}_power_limit_uw >/dev/null
+fake limit-smi 'echo "nvidia-smi $*" >>$CALLS'
+$D --session --root $R --state $R/state.json --nvidia-smi $R/bin/limit-smi & PID=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Daemon
 # A pretend game, seen by the real watcher.
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
@@ -26,6 +28,7 @@ gdbus wait --session --timeout 5 org.freedesktop.UPower.PowerProfiles
 XDG_CONFIG_HOME=$HOME/.qttest/config "$(dirname "$D")/../agent/victus-memory" --root $R --interval 500 & AGENT=$!
 gdbus wait --session --timeout 5 org.victuskontrol.Agent
 VICTUS_TEST_BUS=$DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM=offscreen "$@"; code=$?
+echo "cpu limit: $(cat $W/constraint_0_power_limit_uw)"
 echo "keyboard: $(cat $L/multi_intensity), charge: $(cat $B/charge_mode), fan mode: $(cat $H/pwm1_enable)"
 sed "s/^/ran: /" $CALLS
 exit $code

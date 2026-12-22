@@ -24,9 +24,9 @@ GameMode::GameMode(QString root)
     bus.connect(kProfiles, kProfilesPath, kProfiles, "ProfileReleased", this, SLOT(onProfileReleased(uint)));
     // A restarted service has forgotten us; ask again at the next check.
     m_services.setConnection(bus);
-    m_services.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+    m_services.setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
     m_services.setWatchedServices({kProfiles, kDaemon});
-    connect(&m_services, &QDBusServiceWatcher::serviceUnregistered, this, [this](const QString &name) {
+    const auto forget = [this](const QString &name) {
         if (name == kProfiles) {
             m_performanceAsked = false;
             m_hold.reset();
@@ -34,7 +34,10 @@ GameMode::GameMode(QString root)
             m_fansAsked.clear();
             m_fans.clear();
         }
-    });
+    };
+    // Also when it comes back, because a request in between fails.
+    connect(&m_services, &QDBusServiceWatcher::serviceUnregistered, this, forget);
+    connect(&m_services, &QDBusServiceWatcher::serviceRegistered, this, forget);
 }
 
 void GameMode::check(const Settings &s, bool now)

@@ -2,6 +2,7 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <systemd/sd-daemon.h>
@@ -9,8 +10,14 @@
 namespace {
 constexpr int kTickMs = 2000;
 constexpr int kGpuIdlePollMs = 15000; // short enough to notice a warming GPU, long enough to let it sleep
+constexpr int kGpuLimitMs = 60000; // the driver may forget the limit; long enough for the GPU to fall asleep between
 constexpr int kChargeCheckTicks = 15; // ask the firmware twice a minute whether it still agrees
 constexpr int kMaxJson = 64 * 1024;
+}
+
+QString Daemon::Options::powerSavePath() const
+{
+    return QFileInfo(statePath).path() + "/cpu-power-before";
 }
 
 Daemon::Daemon(Options o)
@@ -20,11 +27,17 @@ Daemon::Daemon(Options o)
     , m_fans(m_options.root)
     , m_charge(m_options.root)
     , m_keyboard(m_options.root)
+    , m_power(m_options.root, m_options.powerSavePath())
 {
     m_timer.setInterval(kTickMs);
     connect(&m_timer, &QTimer::timeout, this, &Daemon::tick);
     connect(&m_smi, &QProcess::finished, this, [this](int code) {
         m_gpu = code == 0 ? parseNvidiaSmi(m_smi.readAllStandardOutput()) : GpuReading();
+    });
+    connect(&m_limitSmi, &QProcess::finished, this, [this](int code) {
+        m_gpuLimitError = code == 0 ? QString() : QStringLiteral("the graphics card did not accept the speed limit");
+        if (code != 0)
+            qWarning("nvidia-smi: %s", m_limitSmi.readAllStandardOutput().trimmed().constData());
     });
 }
 
@@ -54,7 +67,8 @@ void Daemon::applyCharge(const Snapshot &s)
 
 QString Daemon::problem() const
 {
-    return !m_error.isEmpty() ? m_error : !m_chargeError.isEmpty() ? m_chargeError : m_keyboardError;
+    return !m_error.isEmpty() ? m_error : !m_chargeError.isEmpty() ? m_chargeError
+        : !m_powerError.isEmpty() ? m_powerError : m_keyboardError;
 }
 
 void Daemon::pollGpu()
@@ -67,6 +81,22 @@ void Daemon::pollGpu()
     m_smi.start("/usr/bin/nvidia-smi", {"--query-gpu=temperature.gpu,power.draw,utilization.gpu,clocks.gr,"
                                         "memory.used,memory.total",
                                         "--format=csv,noheader,nounits"});
+}
+
+void Daemon::limitGpu(bool asleep)
+{
+    if (m_options.nvidiaSmi.isEmpty() || m_limitSmi.state() != QProcess::NotRunning)
+        return;
+    if (asleep) {
+        m_sinceGpuLimit.invalidate(); // set it again as soon as something wakes the card
+        return;
+    }
+    const int wanted = m_settings.gpuLimit ? m_settings.gpuMaxMhz : 0;
+    if (wanted == m_gpuLimit && (!wanted || (m_sinceGpuLimit.isValid() && m_sinceGpuLimit.elapsed() < kGpuLimitMs)))
+        return;
+    m_gpuLimit = wanted;
+    m_sinceGpuLimit.start();
+    m_limitSmi.start(m_options.nvidiaSmi, wanted ? QStringList{"-lgc", QString("210,%1").arg(wanted)} : QStringList{"-rgc"});
 }
 
 void Daemon::tick()
@@ -90,7 +120,10 @@ void Daemon::tick()
         qWarning("fan control: %s", qPrintable(m_error));
     applyCharge(s);
     m_keyboardError = m_keyboard.apply(m_settings);
-    for (const QString &e : {m_chargeError, m_keyboardError})
+    m_powerError = m_power.apply(!m_settings.cpuLimit ? std::nullopt
+        : std::optional(s.plugged.value_or(true) ? m_settings.cpuWatts : m_settings.cpuWattsBattery));
+    limitGpu(s.gpuAsleep);
+    for (const QString &e : {m_chargeError, m_keyboardError, m_powerError})
         if (!e.isEmpty())
             qWarning("%s", qPrintable(e));
     // Only a completed round counts as alive; a hang lets systemd restart us.
@@ -162,6 +195,9 @@ QString Daemon::Status()
         {"error", problem()},
         {"charge", !m_charge.present() ? "missing" : m_chargePaused ? "paused" : "auto"},
         {"keyboard", m_keyboard.present()},
+        {"cpuLimit", !m_power.present() ? "missing" : m_settings.cpuLimit ? "on" : "off"},
+        {"gpuLimit", m_gpuLimit},
+        {"powerError", !m_powerError.isEmpty() ? m_powerError : m_gpuLimitError},
     }).toJson(QJsonDocument::Compact));
 }
 
@@ -172,6 +208,7 @@ void Daemon::onPrepareForSleep(bool goingToSleep)
     } else {
         m_fans.forget();
         m_charge.forget();
+        m_sinceGpuLimit.invalidate();
         start();
     }
 }

@@ -13,7 +13,12 @@ echo 0 >$L/brightness; echo 0 0 0 >$L/multi_intensity
 T=$R/sys/class/hwmon/hwmon7; echo coretemp >$T/name; echo "Package id 0" >$T/temp1_label; echo 50000 >$T/temp1_input
 call() { gdbus call --session --dest org.victuskontrol.Daemon --object-path /org/victuskontrol/Daemon --method org.victuskontrol.Daemon1."$@"; }
 is() { if [ "$2" == "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', want '$3'"; fails=1; fi; }
-run() { $D --session --root $R --state $R/state.json & PID=$!; gdbus wait --session --timeout 5 org.victuskontrol.Daemon; }
+W=$R/sys/class/powercap/intel-rapl-mmio:0; mkdir -p $W; echo package-0 >$W/name; echo 115000000 | tee $W/constraint_{0,1}_power_limit_uw >/dev/null
+AC=$R/sys/class/power_supply/AC; mkdir -p $AC; echo Mains >$AC/type; echo 1 >$AC/online
+printf '#!/bin/bash\necho "$*" >>%s\n' $R/smi.log >$R/smi; chmod +x $R/smi; : >$R/smi.log
+watts() { echo $(($(cat $W/constraint_0_power_limit_uw) / 1000000)); }
+fail() { $D --failsafe --root $R --state $R/state.json --nvidia-smi $R/smi; }
+run() { $D --session --root $R --state $R/state.json --nvidia-smi $R/smi & PID=$!; gdbus wait --session --timeout 5 org.victuskontrol.Daemon; }
 
 run
 is "starts on auto" "$(cat $H/pwm1_enable)" 2
@@ -55,4 +60,13 @@ SERVICE_RESULT=signal $D --failsafe --root $R --state $R/state.json
 is "crash uses the chosen failsafe" "$(cat $H/pwm1_enable)" 0
 SERVICE_RESULT=success $D --failsafe --root $R --state $R/state.json
 is "normal stop is always auto" "$(cat $H/pwm1_enable)" 2
+run; : >$R/smi.log
+is "no power limit at first" "$(watts) $(cat $R/smi.log)" "115 "
+call ApplySettings '{"cpuLimit":true,"cpuWatts":45,"cpuWattsBattery":20,"gpuLimit":true,"gpuMaxMhz":1500}' >/dev/null; sleep 0.3
+is "limits both" "$(watts) $(cat $R/smi.log)" "45 -lgc 210,1500"
+echo 0 >$AC/online; sleep 2.3; is "battery has its own limit" "$(watts)" 20
+kill -KILL $PID; wait $PID 2>/dev/null; : >$R/smi.log; SERVICE_RESULT=signal fail
+is "a crash lifts both" "$(watts) $(cat $R/smi.log)" "115 -rgc"
+run; sleep 0.3; is "they come back" "$(watts)" 20
+: >$R/smi.log; call ApplySettings '{}' >/dev/null; sleep 0.3; is "switching off lifts both" "$(watts) $(cat $R/smi.log)" "115 -rgc"
 exit $fails

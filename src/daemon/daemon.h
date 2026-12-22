@@ -2,6 +2,7 @@
 #include "charge.h"
 #include "fancontrol.h"
 #include "keyboard.h"
+#include "powerlimit.h"
 #include "telemetry.h"
 
 #include <QDBusContext>
@@ -22,6 +23,8 @@ public:
         QString root = QStringLiteral("/");
         QString statePath;
         bool authorize = true;
+        QString nvidiaSmi; // empty: leave the graphics card alone
+        QString powerSavePath() const;
     };
     explicit Daemon(Options o);
     void start();
@@ -39,6 +42,7 @@ private:
     void tick();
     void endGameFans();
     void pollGpu();
+    void limitGpu(bool asleep);
     void applyCharge(const Snapshot &s);
     QString problem() const;
     bool callerMayChange();
@@ -59,6 +63,11 @@ private:
     int m_sinceChargeCheck = 0;
     KeyboardLight m_keyboard;
     QString m_chargeError, m_keyboardError;
+    PowerLimit m_power;
+    QString m_powerError, m_gpuLimitError;
+    int m_gpuLimit = 0; // MHz last asked for, 0 is none
+    QProcess m_limitSmi;
+    QElapsedTimer m_sinceGpuLimit;
     GpuReading m_gpu;
     QProcess m_smi;
     QElapsedTimer m_sinceGpuPoll;

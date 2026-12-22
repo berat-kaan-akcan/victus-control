@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     window->resize(argc > 3 ? atoi(argv[2]) : 1000, argc > 3 ? atoi(argv[3]) : 680);
 
     for (const char *page : {"OverviewPage", "FansPage", "GamesPage", "KeyboardPage", "BatteryPage", "MemoryPage",
-                             "GpuPage", "DriversPage", "SettingsPage"}) {
+                             "PowerPage", "DriversPage", "SettingsPage"}) {
         QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QString::fromLatin1(page)));
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
         const QImage img = window->grabWindow();
@@ -179,6 +179,13 @@ int main(int argc, char **argv)
     window->grabWindow().save(out.filePath("DriversPage-selected.png"));
     if (!click("installButton"))
         return 10;
+    QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("PowerPage")));
+    QTest::qWait(200);
+    if (!click("cpuLimit") || !click("gpuLimit")
+        || !QTest::qWaitFor([&] { return backend->service()["cpuLimit"] == "on" && backend->service()["gpuLimit"] == 2000; }, 4000))
+        return 12;
+    QTest::qWait(200);
+    window->grabWindow().save(out.filePath("PowerPage-limits.png"));
     // The game's fan mode reaches the service, a mode picked by hand ends it, and "not a game" ends the rest.
     QMetaObject::invokeMethod(window, "openPage", Q_ARG(QVariant, QStringLiteral("GamesPage")));
     backend->set("gameFan", "max");

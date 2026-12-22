@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.7.1).
+Geliştirme aşamasında (0.8.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -17,6 +17,7 @@ Geliştirme aşamasında (0.7.1).
 | Şarjda ve pilde ayrı mod, pilde 60 Hz ekran (KDE Plasma) | Çalışıyor |
 | Fan: otomatik, sabit devir, sıcaklık eğrisi, tam hız | Çalışıyor, ölçülen devir seçilenden yaklaşık 100 sapabilir |
 | Oyun açılınca performans modu ve seçilen fan modu, kapanınca eski hali | Taklit oyunlarla denendi, gerçek oyunla henüz denenmedi |
+| İşlemci güç sınırı (şarjda ve pilde ayrı), ekran kartı hız sınırı | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
@@ -58,6 +59,21 @@ Tanınan oyunlar:
 Tanınmayan bir uygulama Oyun modu sayfasından eklenebilir, yanlış tanınan biri listeden çıkarılabilir.
 
 ![Oyun modu sayfası](docs/gorseller/oyun.png)
+
+## Güç sınırı
+
+Bu modelde BIOS işlemciye 115 W izin veriyor, bu yüzden tam yükte 97 °C'ye çıkıyor. Güç sayfasından 15 ile 55 W arası bir sınır konabilir. Tam yükte, sınır başına yaklaşık 10 saniyelik bir denemede ölçülen:
+
+| Sınır | Sıcaklık | Hız kaybı |
+| --- | --- | --- |
+| Yok | 97 °C | – |
+| 45 W | 83 °C | %6 |
+| 35 W | 72 °C | %14 |
+| 25 W | 61 °C | %28 |
+
+Kısa yüklerde sınır en fazla %25 aşılabilir. NVIDIA bu kartta watt sınırına izin vermediği için ekran kartının en yüksek hızı (MHz) sınırlanır. Servis durunca iki sınır da kalkar.
+
+![Güç sayfası](docs/gorseller/guc.png)
 
 ## Pil sınırı
 
