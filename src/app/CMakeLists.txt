@@ -4,7 +4,7 @@ qt_add_qml_module(victusui
   URI VictusKontrol
   VERSION 1.0
   OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/VictusKontrol
-  SOURCES backend.h backend.cpp updater.h updater.cpp ui.h ui.cpp
+  SOURCES backend.h backend.cpp hotkey.h hotkey.cpp updater.h updater.cpp ui.h ui.cpp
   RESOURCES fonts/Saira.ttf victus-kontrol.svg
   QML_FILES
     qml/Theme.qml qml/Main.qml

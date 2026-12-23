@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.19.0).
+Geliştirme aşamasında (0.20.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -21,10 +21,11 @@ Geliştirme aşamasında (0.19.0).
 | NVIDIA kartını hangi programın uyandırdığı ve açık tuttuğu | Çalışıyor |
 | Seçilen uygulamaların yalnızca Intel kartını kullanması | Chrome ile denendi, çalışıyor |
 | SSD sağlığı, yazılan veri, çalışma süresi; RAM modüllerinin sıcaklığı | Çalışıyor |
-| Uyarılar: işlemci ısınınca, pil azalınca, ekran kartı boşuna uyanık kalınca | Çalışıyor |
+| Uyarılar: işlemci ısınınca, pil azalınca, ekran kartı boşuna uyanık kalınca, SSD sorun bildirince | Çalışıyor |
 | Saatin yanında sıcaklığı gösteren simge, güç ve fan modu menüsü | Çalışıyor |
 | Hazır profiller (Ders, Oyun, Gece ve kendi eklediklerin) | Çalışıyor |
 | Klavye ışığı: açma, parlaklık, renk, efektler | Çalışıyor |
+| OMEN tuşu: uygulamayı açma, güç modu veya tam fan (KDE Plasma) | Çalışıyor |
 | Pil şarj sınırı | Çalışıyor |
 | Pilde kalan süre, tüketim, doluluk ve sağlık geçmişi | Çalışıyor |
 | Uygulama başına RAM sınırı, bellek sıkışınca bildirim veya sıkıştırma | Çalışıyor |
@@ -108,6 +109,17 @@ Işık sabit yanabilir ya da üç efektten biri seçilebilir:
 İlk ikisinin hızı ayarlanır. Efekt pilde durur ve ışık seçilen renkte sabit kalır, istenirse pilde de sürer. Bu modelde klavyenin tamamı tek renk yanıyor, bu yüzden bölümlere ayrı renk veya dalga efekti yok.
 
 ![Klavye sayfası](docs/gorseller/klavye.png)
+
+## OMEN tuşu
+
+Klavye sayfasından tuşun ne yapacağı seçilir:
+
+- **Uygulama:** Victus Kontrol açılır, açıksa öne gelir. Kurulunca bu seçilidir.
+- **Güç modu:** Her basışta Sessiz, Dengeli ve Performans arasında sıradakine geçilir.
+- **Tam fan:** Fanlar tam hıza çıkar, yeniden basınca önceki fan moduna döner.
+- **Kapalı:** Tuş bir şey yapmaz.
+
+Tuşu KDE'nin genel kısayolları dinler, bunun için arka planda ayrı bir program çalışmaz. Aynı seçimler Sistem Ayarları'ndaki Kısayollar sayfasında da görünür, oradan başka tuşlar da verilebilir. Tuş Linux'ta "HP WMI hotkeys" aygıtından `KEY_PROG2`, KDE'de "Launch (2)" olarak gelir.
 
 ## Oyun modu
 

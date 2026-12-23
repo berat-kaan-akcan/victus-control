@@ -5,4 +5,16 @@ Comment=Fan, sıcaklık, pil ve bellek denetimi
 Exec=victus-kontrol
 Icon=victus-kontrol
 Categories=System;
-Keywords=fan;sıcaklık;pil;ram;victus;hp;
+Keywords=fan;sıcaklık;pil;ram;victus;hp;omen;
+Actions=power;fans;
+X-KDE-Shortcuts=Launch (2)
+
+[Desktop Action power]
+Name=Güç modunu değiştir
+Icon=speedometer
+Exec=/usr/lib/victus-kontrol/victus-key power
+
+[Desktop Action fans]
+Name=Fanları tam hıza al veya geri döndür
+Icon=victus-kontrol
+Exec=/usr/lib/victus-kontrol/victus-key fans

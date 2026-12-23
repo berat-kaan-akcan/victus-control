@@ -50,6 +50,8 @@ class Backend : public QObject {
     // { plugged, battery }: what KDE switches to when the charger comes and goes. Empty without KDE.
     Q_PROPERTY(QVariantMap sourceModes READ sourceModes NOTIFY sourceModesChanged)
     // { busy, before, after } in MB of free RAM; empty until the disk cache was emptied once
+    // What the OMEN key does: { action, other }. Empty without KDE's shortcut service.
+    Q_PROPERTY(QVariantMap hotkey READ hotkey NOTIFY hotkeyChanged)
     Q_PROPERTY(QVariantMap cleaning READ cleaning NOTIFY cleaningChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(int refreshRate READ refreshRate NOTIFY sampled)
@@ -86,6 +88,7 @@ public:
     QString error() const { return m_error; }
 
     QVariantMap sourceModes() const { return m_sourceModes; }
+    QVariantMap hotkey() const { return m_hotkey; }
 
     QVariantMap game() const { return m_game; }
     // yes | no | auto: does this application count as a game?
@@ -108,6 +111,7 @@ public:
     Q_INVOKABLE void setMemoryLimit(const QString &app, int mb);
     Q_INVOKABLE void setSourceMode(const QString &source, const QString &mode);
     Q_INVOKABLE void setSlowScreenOnBattery(bool on);
+    Q_INVOKABLE void setHotkey(const QString &action); // _launch | power | fans, or empty
     Q_INVOKABLE void setPowerProfile(const QString &profile);
     Q_INVOKABLE void setFixedRpm(int fan, int rpm);
     Q_INVOKABLE void setCurvePoint(int fan, int index, int percent);
@@ -120,6 +124,7 @@ Q_SIGNALS:
     void serviceChanged();
     void errorChanged();
     void sourceModesChanged();
+    void hotkeyChanged();
     void gameChanged();
     void cleaningChanged();
     void activeProfileChanged();
@@ -142,6 +147,7 @@ private:
     void refreshService();
     void refreshGame();
     void readModes();
+    void readHotkey();
     void readMemory();
     void applyMemoryLimits();
     void switchWatcher();
@@ -160,7 +166,7 @@ private:
     QVariantMap m_service, m_game, m_cleaning;
     QString m_error, m_powerdevilrc, m_unitDir;
     QHash<QString, QStringList> m_units; // of the running applications
-    QVariantMap m_sourceModes;
+    QVariantMap m_sourceModes, m_hotkey;
     QProcess m_smi;
     QElapsedTimer m_sinceGpuPoll;
     GpuReading m_gpu;

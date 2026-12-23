@@ -285,6 +285,17 @@ int main(int argc, char **argv)
         }
         if (QByteArray(page) == "KeyboardPage") {
             backend->setRoot(qEnvironmentVariable("VICTUS_TEST_ROOT")); // plugged in: effects rest on battery
+            QTest::qWait(200);
+            if (backend->hotkey()["other"] != "Deneme")
+                return 22;
+            for (const char *action : {"power", "_launch", "", "fans"}) {
+                if (!click(QByteArray("choice-").append(action).constData()))
+                    return 22;
+                QTest::qWait(200);
+                if (backend->hotkey()["action"] != action || backend->hotkey()["other"] != "")
+                    return 22;
+            }
+            shoot("KeyboardPage-key");
             QQuickItem *red = findItem(window->contentItem(), "swatch#ff0000");
             if (!red)
                 return 8;

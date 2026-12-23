@@ -5,6 +5,7 @@ import VictusKontrol
 PageFrame {
     id: root
     readonly property var s: Backend.settings
+    readonly property var key: Backend.hotkey
     readonly property bool effect: s.keyboardOn && s.keyboardEffect !== "none"
     readonly property bool paused: effect && Backend.now.plugged === false && !s.keyboardEffectOnBattery
     readonly property bool ownColor: s.keyboardEffect === "none" || s.keyboardEffect === "breathe"
@@ -25,7 +26,7 @@ PageFrame {
     KeyboardPreview {
         objectName: "keyboardPreview"
         Layout.fillWidth: true
-        Layout.maximumWidth: 620
+        Layout.maximumWidth: 560
         Layout.alignment: Qt.AlignHCenter
         light: {
             root.s; // also works out the colour again when a setting changes
@@ -82,48 +83,63 @@ PageFrame {
                 }
             }
         }
-        Panel {
-            Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
-            enabled: root.s.keyboardOn
-            opacity: enabled ? 1 : 0.5
-            Txt { Layout.fillWidth: true; text: "Efekt"; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
-            Segmented {
-                options: [
-                    { value: "none", text: "Sabit" }, { value: "breathe", text: "Yanıp sönme" },
-                    { value: "cycle", text: "Renk geçişi" }, { value: "temperature", text: "Sıcaklık" }
-                ]
-                current: root.s.keyboardEffect
-                onPicked: v => Backend.set("keyboardEffect", v)
-            }
-            Txt {
-                Layout.fillWidth: true
-                size: Theme.small
-                color: Theme.muted
-                wrapMode: Text.WordWrap
-                text: root.paused ? "Pildeyken efekt durur, ışık seçtiğin renkte sabit yanar."
-                    : ({ none: "Işık seçtiğin renkte sabit yanar.",
-                         breathe: "Işık seçtiğin renkte yavaşça sönüp yeniden parlar.",
-                         cycle: "Renkler sırayla birbirine dönüşür.",
-                         temperature: "İşlemci serinken mavi yanar, ısındıkça yeşile, sarıya ve kırmızıya döner." })[root.s.keyboardEffect]
-            }
-            SettingRow {
-                visible: root.s.keyboardEffect === "breathe" || root.s.keyboardEffect === "cycle"
-                title: "Hız"
+        Stack {
+            Panel {
+                enabled: root.s.keyboardOn
+                opacity: enabled ? 1 : 0.5
+                Txt { Layout.fillWidth: true; text: "Efekt"; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading }
                 Segmented {
-                    options: [{ value: "slow", text: "Yavaş" }, { value: "normal", text: "Normal" }, { value: "fast", text: "Hızlı" }]
-                    current: root.s.keyboardSpeed
-                    onPicked: v => Backend.set("keyboardSpeed", v)
+                    options: [
+                        { value: "none", text: "Sabit" }, { value: "breathe", text: "Yanıp sönme" },
+                        { value: "cycle", text: "Renk geçişi" }, { value: "temperature", text: "Sıcaklık" }
+                    ]
+                    current: root.s.keyboardEffect
+                    onPicked: v => Backend.set("keyboardEffect", v)
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    size: Theme.small
+                    color: Theme.muted
+                    wrapMode: Text.WordWrap
+                    text: root.paused ? "Pildeyken efekt durur, ışık seçtiğin renkte sabit yanar."
+                        : ({ none: "Işık seçtiğin renkte sabit yanar.",
+                             breathe: "Işık seçtiğin renkte yavaşça sönüp yeniden parlar.",
+                             cycle: "Renkler sırayla birbirine dönüşür.",
+                             temperature: "İşlemci serinken mavi yanar, ısındıkça yeşile, sarıya ve kırmızıya döner." })[root.s.keyboardEffect]
+                }
+                SettingRow {
+                    visible: root.s.keyboardEffect === "breathe" || root.s.keyboardEffect === "cycle"
+                    title: "Hız"
+                    Segmented {
+                        options: [{ value: "slow", text: "Yavaş" }, { value: "normal", text: "Normal" }, { value: "fast", text: "Hızlı" }]
+                        current: root.s.keyboardSpeed
+                        onPicked: v => Backend.set("keyboardSpeed", v)
+                    }
+                }
+                SettingRow {
+                    visible: root.s.keyboardEffect !== "none"
+                    title: "Pildeyken de sürsün"
+                    detail: "Kapalıyken ışık pilde sabit kalır"
+                    Toggle {
+                        checked: root.s.keyboardEffectOnBattery
+                        Accessible.name: "Efekt pildeyken de sürsün"
+                        onClicked: Backend.set("keyboardEffectOnBattery", checked)
+                    }
                 }
             }
-            SettingRow {
-                visible: root.s.keyboardEffect !== "none"
-                title: "Pildeyken de sürsün"
-                detail: "Kapalıyken ışık pilde sabit kalır"
-                Toggle {
-                    checked: root.s.keyboardEffectOnBattery
-                    Accessible.name: "Efekt pildeyken de sürsün"
-                    onClicked: Backend.set("keyboardEffectOnBattery", checked)
+            Panel {
+                visible: root.key.action !== undefined
+                SettingRow {
+                    title: "OMEN tuşu"
+                    detail: root.key.other ? "Şu an " + root.key.other + " kullanıyor, seçersen ondan alınır"
+                        : ({ _launch: "Victus Kontrol açılır, açıksa öne gelir",
+                             power: "Her basışta sıradaki güç moduna geçer",
+                             fans: "Tam hıza çıkar, yeniden basınca geri döner" })[root.key.action] ?? "Tuş bir şey yapmaz"
+                    Segmented {
+                        options: [{ value: "_launch", text: "Uygulama" }, { value: "power", text: "Güç modu" }, { value: "fans", text: "Tam fan" }, { value: "", text: "Kapalı" }]
+                        current: root.key.other ? undefined : root.key.action
+                        onPicked: v => Backend.setHotkey(v)
+                    }
                 }
             }
         }

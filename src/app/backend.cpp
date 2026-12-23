@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "disks.h"
+#include "hotkey.h"
 #include "memorylimits.h"
 #include "profiles.h"
 #include "sourcemodes.h"
@@ -241,6 +242,7 @@ void Backend::sample()
     refreshService();
     refreshGame();
     readModes(); // System Settings can change these too
+    readHotkey();
     remember(m_cpuHistory, s.cpuTemp);
     remember(m_gpuHistory, m_gpu.temp);
     Q_EMIT sampled();
@@ -889,6 +891,24 @@ void Backend::readModes()
         return;
     m_sourceModes = map;
     Q_EMIT sourceModesChanged();
+}
+
+void Backend::readHotkey()
+{
+    ::readHotkey(this, [this](const std::optional<Hotkey> &h) {
+        const QVariantMap map = h ? QVariantMap{{"action", h->action}, {"other", h->other}} : QVariantMap();
+        if (map == m_hotkey)
+            return;
+        m_hotkey = map;
+        Q_EMIT hotkeyChanged();
+    });
+}
+
+void Backend::setHotkey(const QString &action)
+{
+    const QString problem = writeHotkey(action);
+    setError(problem.isEmpty() ? QString() : tr("OMEN tuşu ayarlanamadı: %1").arg(problem));
+    readHotkey();
 }
 
 void Backend::setSourceMode(const QString &source, const QString &mode)
