@@ -22,7 +22,8 @@ private slots:
         QVERIFY(s.gameMode && s.gamePerformance && s.gameNotify && !s.gameOnBattery);
         QCOMPARE(s.gameFan, "keep");
         QVERIFY(!s.cpuLimit && !s.gpuLimit);
-        QVERIFY(s.warnHot && s.warnBattery && s.warnGpu);
+        QVERIFY(s.warnHot && s.warnBattery && s.warnGpu && s.warnSsd);
+        QCOMPARE(s.warnSsdHealth, 10);
         QCOMPARE(s.warnBatteryPercent, 20);
         QCOMPARE(sanitized(s), s);
     }
@@ -41,7 +42,8 @@ private slots:
     }
     void warningsSurviveAndAreChecked() {
         Settings s;
-        s.warnHot = s.warnBattery = s.warnGpu = false;
+        s.warnHot = s.warnBattery = s.warnGpu = s.warnSsd = false;
+        s.warnSsdHealth = 25;
         s.warnHotTemp = 85;
         s.warnBatteryPercent = 30;
         s.warnGpuMinutes = 25;
@@ -49,15 +51,16 @@ private slots:
         s.warnHotTemp = 300;
         s.warnBatteryPercent = 0;
         s.warnGpuMinutes = 0;
+        s.warnSsdHealth = 0;
         const Settings r = sanitized(s);
-        QVERIFY(r.warnHotTemp == 95 && r.warnBatteryPercent == 15 && r.warnGpuMinutes == 5);
+        QVERIFY(r.warnHotTemp == 95 && r.warnBatteryPercent == 15 && r.warnGpuMinutes == 5 && r.warnSsdHealth == 5);
     }
     void watcherRunsOnlyWhenAsked() {
         Settings s;
-        s.gameMode = s.warnHot = s.warnBattery = s.warnGpu = false;
+        s.gameMode = s.warnHot = s.warnBattery = s.warnGpu = s.warnSsd = false;
         s.memoryPressureAction = "nothing";
         QVERIFY(!watcherNeeded(s));
-        for (bool Settings::*one : {&Settings::gameMode, &Settings::warnHot, &Settings::warnBattery, &Settings::warnGpu}) {
+        for (bool Settings::*one : {&Settings::gameMode, &Settings::warnHot, &Settings::warnBattery, &Settings::warnGpu, &Settings::warnSsd}) {
             Settings t = s;
             t.*one = true;
             QVERIFY(watcherNeeded(t));

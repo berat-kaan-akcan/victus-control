@@ -6,7 +6,7 @@ HP Victus dizüstüler için Linux'ta çalışan kontrol uygulaması: fan devri,
 
 ## Durum
 
-Geliştirme aşamasında (0.18.0).
+Geliştirme aşamasında (0.19.0).
 
 > **Dikkat:** Şimdiye kadar tek bir bilgisayarda denendi (BIOS F.31). Desteklenen tek model Victus 16-r0xxx (anakart `8BBE`). Diğer modellerde yalnızca ölçümler gösterilir.
 
@@ -92,6 +92,7 @@ Uyarılar sayfasında hangi durumda bildirim geleceği seçilir. Bildirimler pen
 - **İşlemci çok ısınınca:** Yarım dakikanın ortalaması seçilen sıcaklığa (70 ile 95 °C arası) ulaşınca. Kısa tepeler sayılmaz. İşlemci 10 °C soğumadan ve 15 dakika geçmeden tekrarlanmaz.
 - **Pil azalınca:** Pildeyken seçilen doluluğun altına inince bir kez. KDE'nin kendi uyarısı %10'da geldiği için en düşük seçenek %15'tir.
 - **Ekran kartı boşuna uyanık kalınca:** NVIDIA kartı seçilen süre boyunca (5 ile 60 dakika arası) uyumazsa kullanımına bakılır. Üç bakışta da %5'i geçmiyorsa kartı açık tutan uygulamalarla birlikte bildirilir. Uyuyan karta dokunulmaz, karta bağlı ekran varken uyarılmaz.
+- **SSD sorun bildirince:** Disk veri hatası, biten yedek alan, düşen güvenilirlik veya aşırı ısınma bildirince ya da sağlığı seçilen değere (%5 ile %50 arası) inince. Bildirim sen kapatana kadar kalır. Veri hatası yalnızca sayısı artınca, sağlık bir kez ve ömür dolunca bir kez daha, diğerleri sürdükçe günde bir kez tekrarlanır. Diske 10 dakikada bir bakılır. KDE'nin `plasma-disks` paketi de disk arızasını bildirir, kuruluysa birini kapatmak yeterlidir.
 - **RAM sıkışınca:** Bildirim gelir ya da en büyük uygulamanın belleği kendiliğinden sıkıştırılır.
 
 ![Uyarılar sayfası](docs/gorseller/uyarilar.png)

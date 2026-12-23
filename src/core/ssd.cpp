@@ -27,21 +27,22 @@ std::optional<qint64> SsdHealth::hoursLeft() const
     return hours * (100 - used) / used;
 }
 
-QString SsdHealth::problem() const
+QList<SsdProblem> SsdHealth::problems() const
 {
+    QList<SsdProblem> out;
     if (warnings.contains("readonly"))
-        return QStringLiteral("Disk kendini salt okunur yaptı, artık yazamıyor. Dosyalarını hemen yedekle ve diski değiştir.");
+        out.append({SsdProblem::ReadOnly, "Disk kendini salt okunur yaptı, artık yazamıyor. Dosyalarını hemen yedekle ve diski değiştir."});
     if (warnings.contains("degraded"))
-        return QStringLiteral("Disk güvenilirliğinin düştüğünü bildiriyor. Dosyalarını hemen yedekle.");
+        out.append({SsdProblem::Degraded, "Disk güvenilirliğinin düştüğünü bildiriyor. Dosyalarını hemen yedekle."});
     if (warnings.contains("spare") || (spare && spareLimit && *spare < *spareLimit))
-        return QStringLiteral("Diskin yedek alanı bitmek üzere. Dosyalarını yedekle, diski değiştirmeyi planla.");
+        out.append({SsdProblem::Spare, "Diskin yedek alanı bitmek üzere. Dosyalarını yedekle, diski değiştirmeyi planla."});
     if (mediaErrors > 0)
-        return QStringLiteral("Disk %1 veri hatası kaydetti. Önemli dosyalarının yedeği olsun.").arg(mediaErrors);
+        out.append({SsdProblem::Errors, QString("Disk %1 veri hatası kaydetti. Önemli dosyalarının yedeği olsun.").arg(mediaErrors)});
     if (used >= 100)
-        return QStringLiteral("Disk üreticinin öngördüğü ömrü doldurdu. Çalışmaya devam edebilir ama yedeksiz kullanma.");
+        out.append({SsdProblem::Worn, "Disk üreticinin öngördüğü ömrü doldurdu. Çalışmaya devam edebilir ama yedeksiz kullanma."});
     if (warnings.contains("temperature"))
-        return QStringLiteral("Disk çok ısındı, kendini korumak için yavaşlayabilir.");
-    return {};
+        out.append({SsdProblem::Hot, "Disk çok ısındı, kendini korumak için yavaşlayabilir."});
+    return out;
 }
 
 std::optional<SsdHealth> readSsdHealth(const QVariantMap &a, const QVariantMap &p)

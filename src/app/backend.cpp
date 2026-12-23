@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "disks.h"
 #include "memorylimits.h"
 #include "profiles.h"
 #include "sourcemodes.h"
@@ -325,52 +326,26 @@ void Backend::readBatteryHistory()
 void Backend::readDisks()
 {
     m_sinceDisks.start();
-    using Interfaces = QMap<QString, QVariantMap>;
-    static const QString service = "org.freedesktop.UDisks2", controller = service + ".NVMe.Controller";
-    const auto finish = [this](const QVariantList &disks) {
-        m_disks = disks;
+    ::readDisks(this, [this](const QList<Disk> &disks) {
+        m_disks.clear();
+        for (const Disk &d : disks) {
+            const SsdHealth &h = d.health;
+            const auto problems = h.problems();
+            QVariantMap m{{"model", d.model}, {"firmware", d.firmware}, {"size", d.size}, {"health", h.percent()}, {"used", h.used},
+                          {"problem", problems.isEmpty() ? QString() : problems.first().text},
+                          {"written", double(h.written)}, {"read", double(h.read)}, {"hours", double(h.hours)},
+                          {"starts", double(h.starts)}, {"unsafeShutdowns", double(h.unsafeShutdowns)},
+                          {"mediaErrors", double(h.mediaErrors)}, {"hotMinutes", double(h.hotMinutes)}};
+            put(m, "spare", h.spare);
+            put(m, "spareLimit", h.spareLimit);
+            put(m, "temp", h.temp);
+            put(m, "warnTemp", h.warnTemp);
+            if (const auto left = h.hoursLeft())
+                m["hoursLeft"] = double(*left);
+            m_disks.append(m);
+        }
         m_disksRead = true;
         Q_EMIT disksChanged();
-    };
-    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(QDBusMessage::createMethodCall(
-        service, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, finish] {
-        w->deleteLater();
-        QMap<QDBusObjectPath, Interfaces> objects;
-        if (!w->isError() && w->reply().signature() == "a{oa{sa{sv}}}")
-            w->reply().arguments().at(0).value<QDBusArgument>() >> objects;
-        objects.removeIf([](const auto &o) { return !o.value().contains(controller); });
-        if (objects.isEmpty())
-            return finish({});
-        // The answers may come in any order; the disks keep theirs.
-        auto found = std::make_shared<QMap<QString, QVariant>>();
-        auto waiting = std::make_shared<qsizetype>(objects.size());
-        for (auto o = objects.cbegin(); o != objects.cend(); ++o) {
-            QDBusMessage call = QDBusMessage::createMethodCall(service, o.key().path(), controller, "SmartGetAttributes");
-            call << QVariantMap();
-            auto *answer = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
-            connect(answer, &QDBusPendingCallWatcher::finished, this,
-                    [answer, finish, found, waiting, path = o.key().path(), drive = o.value().value(service + ".Drive"), properties = o.value().value(controller)] {
-                answer->deleteLater();
-                const QDBusPendingReply<QVariantMap> reply = *answer;
-                if (const auto h = reply.isError() ? std::nullopt : readSsdHealth(reply.value(), properties)) {
-                    QVariantMap m{{"model", drive["Model"].toString().replace('-', ' ')}, {"firmware", drive["Revision"]},
-                                  {"size", drive["Size"].toDouble()}, {"health", h->percent()}, {"used", h->used}, {"problem", h->problem()},
-                                  {"written", double(h->written)}, {"read", double(h->read)}, {"hours", double(h->hours)},
-                                  {"starts", double(h->starts)}, {"unsafeShutdowns", double(h->unsafeShutdowns)},
-                                  {"mediaErrors", double(h->mediaErrors)}, {"hotMinutes", double(h->hotMinutes)}};
-                    put(m, "spare", h->spare);
-                    put(m, "spareLimit", h->spareLimit);
-                    put(m, "temp", h->temp);
-                    put(m, "warnTemp", h->warnTemp);
-                    if (const auto left = h->hoursLeft())
-                        m["hoursLeft"] = double(*left);
-                    found->insert(path, m);
-                }
-                if (--*waiting == 0)
-                    finish(found->values());
-            });
-        }
     });
 }
 
@@ -649,6 +624,8 @@ QVariantMap Backend::settings() const
         {"warnBatteryPercent", s.warnBatteryPercent},
         {"warnGpu", s.warnGpu},
         {"warnGpuMinutes", s.warnGpuMinutes},
+        {"warnSsd", s.warnSsd},
+        {"warnSsdHealth", s.warnSsdHealth},
         {"gameApps", s.gameApps},
         {"notGames", s.notGames},
         {"profiles", profilesToVariant(s.profiles)},
@@ -704,6 +681,8 @@ void Backend::set(const QString &key, const QVariant &value)
     else if (key == "warnBatteryPercent") s.warnBatteryPercent = value.toInt();
     else if (key == "warnGpu") s.warnGpu = value.toBool();
     else if (key == "warnGpuMinutes") s.warnGpuMinutes = value.toInt();
+    else if (key == "warnSsd") s.warnSsd = value.toBool();
+    else if (key == "warnSsdHealth") s.warnSsdHealth = value.toInt();
     else {
         qWarning("Unknown setting: %s", qPrintable(key));
         return;

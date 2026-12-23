@@ -247,6 +247,8 @@ int main(int argc, char **argv)
             shoot("WarningsPage-off");
             if (!click("warnHot") || !backend->settings()["warnHot"].toBool())
                 return 20;
+            if (!click("warnSsd") || backend->settings()["warnSsd"].toBool() || !click("warnSsd") || !backend->settings()["warnSsd"].toBool())
+                return 20;
         }
         if (QByteArray(page) == "BatteryPage") {
             // A pretend computer: on the charger, on battery, charging.

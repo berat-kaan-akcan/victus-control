@@ -8,7 +8,7 @@ GridLayout {
     property string title
     property string detail
     // What the label needs at least beside the control.
-    readonly property real labelWidth: Math.max(detail ? 180 : 0, Math.min(150, label.implicitWidth))
+    readonly property real labelWidth: Math.max(Math.min(180, note.implicitWidth), Math.min(150, label.implicitWidth))
     default property alias control: slot.data
     readonly property bool stacked: width < labelWidth + slot.implicitWidth + 24
 
@@ -23,6 +23,7 @@ GridLayout {
         opacity: root.enabled ? 1 : 0.5
         Txt { id: label; Layout.fillWidth: true; text: root.title; wrapMode: Text.WordWrap }
         Txt {
+            id: note
             Layout.fillWidth: true
             visible: text.length > 0
             text: root.detail

@@ -65,18 +65,26 @@ PageFrame {
                 limitDetail: root.now.gpuAsleep === undefined ? "" : root.now.gpuAsleep ? "Şu an uyuyor" : "Şu an uyanık"
                 Stepper { label: "Uyarı süresi"; value: root.s.warnGpuMinutes; from: 5; to: 60; step: 5; format: v => v + " dakika"; onPicked: v => Backend.set("warnGpuMinutes", v) }
             }
-            Panel {
-                SettingRow {
-                    title: "RAM sıkışınca"
-                    detail: root.s.memoryPressureAction === "limit" ? "En çok RAM kullanan uygulamanın bekleyen belleği sıkıştırılır, uygulama kapanmaz"
-                        : root.s.memoryPressureAction === "notify" ? "Bildirimdeki düğmeyle en büyük uygulamanın belleğini sıkıştırabilirsin"
-                        : "Bellek izlenmez"
-                    Segmented {
-                        current: root.s.memoryPressureAction
-                        options: [{ value: "notify", text: "Bildir" }, { value: "limit", text: "Sıkıştır" }, { value: "nothing", text: "Hiçbir şey" }]
-                        onPicked: v => Backend.set("memoryPressureAction", v)
-                    }
-                }
+            Warning {
+                key: "warnSsd"
+                title: "SSD sorun bildirince"
+                detail: "Veri hatası, biten yedek alan veya aşırı ısınma olunca. Sağlığı seçtiğin değere inince de haber verir"
+                limitTitle: "Kalan sağlık"
+                limitDetail: Backend.disks.length ? "Şu an %" + Math.min(...Backend.disks.map(d => d.health)) : ""
+                Stepper { label: "Uyarı sağlığı"; value: root.s.warnSsdHealth; from: 5; to: 50; step: 5; format: v => "%" + v; onPicked: v => Backend.set("warnSsdHealth", v) }
+            }
+        }
+    }
+    Panel {
+        SettingRow {
+            title: "RAM sıkışınca"
+            detail: root.s.memoryPressureAction === "limit" ? "En çok RAM kullanan uygulamanın bekleyen belleği sıkıştırılır, uygulama kapanmaz"
+                : root.s.memoryPressureAction === "notify" ? "Bildirimdeki düğmeyle en büyük uygulamanın belleğini sıkıştırabilirsin"
+                : "Bellek izlenmez"
+            Segmented {
+                current: root.s.memoryPressureAction
+                options: [{ value: "notify", text: "Bildir" }, { value: "limit", text: "Sıkıştır" }, { value: "nothing", text: "Hiçbir şey" }]
+                onPicked: v => Backend.set("memoryPressureAction", v)
             }
         }
     }

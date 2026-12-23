@@ -1,5 +1,6 @@
 #include "fixture.h"
 #include "warnings.h"
+#include <QJsonDocument>
 
 class TestWarnings : public QObject {
     Q_OBJECT
@@ -93,6 +94,44 @@ private slots:
             QVERIFY(!w.due(true, true, 15, t));
         QVERIFY(!w.due(true, false, 15, 60 * kMinute));
         QVERIFY(!w.due(true, false, 15, 600 * kMinute));
+    }
+    void ssdTellsOnlyNews() {
+        constexpr qint64 kDay = 24 * 60 * kMinute;
+        SsdWarning w;
+        SsdHealth h;
+        h.used = 12;
+        QCOMPARE(w.alarm("a", h, 10, 0), "");
+        h.mediaErrors = 2;
+        QVERIFY(w.alarm("a", h, 10, 0).contains("2 veri hatası"));
+        QCOMPARE(w.alarm("a", h, 10, 30 * kDay), ""); // the count never falls, so it would never stop
+        QVERIFY(w.alarm("b", h, 10, 0).contains("2 veri hatası")); // another disk
+        h.mediaErrors = 3;
+        w = SsdWarning(QJsonDocument::fromJson(QJsonDocument(w.said()).toJson()).object()); // after a restart
+        QVERIFY(w.alarm("a", h, 10, 31 * kDay).contains("3 veri hatası"));
+        QCOMPARE(w.alarm("a", h, 10, 31 * kDay), "");
+    }
+    void ssdWear() {
+        SsdWarning w;
+        SsdHealth h;
+        h.used = 89;
+        QCOMPARE(w.alarm("a", h, 10, 0), "");
+        h.used = 90;
+        QVERIFY(w.alarm("a", h, 10, 0).contains("%10 kaldı"));
+        h.used = 95;
+        QCOMPARE(w.alarm("a", h, 10, 90 * 24 * 60 * kMinute), "");
+        h.used = 100;
+        QVERIFY(w.alarm("a", h, 10, 0).contains("ömrü doldurdu"));
+        h.used = 120;
+        QCOMPARE(w.alarm("a", h, 10, 0), "");
+    }
+    void ssdTroubleOnceADay() {
+        SsdWarning w;
+        SsdHealth h;
+        h.warnings = QStringList{"spare", "temperature"};
+        const QString both = w.alarm("a", h, 10, 0);
+        QVERIFY(both.contains("yedek alanı") && both.contains("ısındı"));
+        QCOMPARE(w.alarm("a", h, 10, 23 * 60 * kMinute), "");
+        QVERIFY(!w.alarm("a", h, 10, 24 * 60 * kMinute).isEmpty());
     }
 };
 QTEST_GUILESS_MAIN(TestWarnings)

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(victus-kontrol VERSION 0.18.0 LANGUAGES CXX)
+project(victus-kontrol VERSION 0.19.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,8 @@ add_library(victuscore STATIC
   src/core/sourcemodes.h src/core/sourcemodes.cpp)
 target_include_directories(victuscore PUBLIC src/core)
 target_link_libraries(victuscore PUBLIC Qt6::Core)
+add_library(victusdisks STATIC src/core/disks.h src/core/disks.cpp)
+target_link_libraries(victusdisks PUBLIC victuscore Qt6::DBus)
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/src/app/main.cpp)
   add_subdirectory(src/app)

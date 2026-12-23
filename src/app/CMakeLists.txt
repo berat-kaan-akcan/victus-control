@@ -15,7 +15,7 @@ qt_add_qml_module(victusui
     qml/FanDial.qml qml/Sparkline.qml qml/TimeChart.qml qml/CurveEditor.qml qml/Meter.qml qml/Fact.qml
     qml/KeyboardPreview.qml qml/ColorPicker.qml qml/TextButton.qml qml/CheckMark.qml)
 target_include_directories(victusui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(victusui PUBLIC victuscore Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
+target_link_libraries(victusui PUBLIC victusdisks Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 
 qt_add_executable(victus-kontrol main.cpp)
 target_link_libraries(victus-kontrol PRIVATE victusui victusuiplugin)

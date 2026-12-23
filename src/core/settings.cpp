@@ -144,6 +144,7 @@ Settings sanitized(Settings s)
     s.warnHotTemp = std::clamp(s.warnHotTemp, 70, 95);
     s.warnBatteryPercent = std::clamp(s.warnBatteryPercent, 15, 50);
     s.warnGpuMinutes = std::clamp(s.warnGpuMinutes, 5, 60);
+    s.warnSsdHealth = std::clamp(s.warnSsdHealth, 5, 50);
     s.gameApps = sanitizedNames(s.gameApps);
     s.notGames = sanitizedNames(s.notGames);
     s.profiles = s.profiles.mid(0, kMaxProfiles);
@@ -156,7 +157,8 @@ Settings sanitized(Settings s)
 
 bool watcherNeeded(const Settings &s)
 {
-    return s.gameMode || s.memoryPressureAction != "nothing" || s.warnHot || s.warnBattery || s.warnGpu;
+    return s.gameMode || s.memoryPressureAction != "nothing" || s.warnHot || s.warnBattery || s.warnGpu
+        || s.warnSsd;
 }
 
 Settings loadSettings(const QString &path)
@@ -207,6 +209,8 @@ Settings settingsFromJson(const QByteArray &json)
     s.warnBatteryPercent = o["warnBatteryPercent"].toInt(s.warnBatteryPercent);
     s.warnGpu = o["warnGpu"].toBool(s.warnGpu);
     s.warnGpuMinutes = o["warnGpuMinutes"].toInt(s.warnGpuMinutes);
+    s.warnSsd = o["warnSsd"].toBool(s.warnSsd);
+    s.warnSsdHealth = o["warnSsdHealth"].toInt(s.warnSsdHealth);
     readNames(o, "gameApps", s.gameApps);
     readNames(o, "notGames", s.notGames);
     readProfiles(o, s.profiles);
@@ -257,6 +261,8 @@ QByteArray settingsToJson(const Settings &in)
         {"warnBatteryPercent", s.warnBatteryPercent},
         {"warnGpu", s.warnGpu},
         {"warnGpuMinutes", s.warnGpuMinutes},
+        {"warnSsd", s.warnSsd},
+        {"warnSsdHealth", s.warnSsdHealth},
         {"gameApps", QJsonArray::fromStringList(s.gameApps)},
         {"notGames", QJsonArray::fromStringList(s.notGames)},
         {"profiles", profilesToJson(s.profiles)},

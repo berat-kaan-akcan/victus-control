@@ -23,7 +23,7 @@ private slots:
         QCOMPARE(h->hours, 3707);
         QCOMPARE(h->hotMinutes, 3);
         QCOMPARE(h->hoursLeft().value(), 27184);
-        QCOMPARE(h->problem(), "");
+        QVERIFY(h->problems().isEmpty());
     }
     void missingValues() {
         QVERIFY(!readSsdHealth({}, properties()));
@@ -32,7 +32,7 @@ private slots:
         a["wctemp"] = 0;
         const auto h = readSsdHealth(a, {});
         QVERIFY(h && !h->spare && !h->temp && !h->warnTemp && !h->hoursLeft());
-        QCOMPARE(h->problem(), "");
+        QVERIFY(h->problems().isEmpty());
     }
     void pace() {
         SsdHealth h;
@@ -42,20 +42,25 @@ private slots:
             QVERIFY(!h.hoursLeft());
         }
         QCOMPARE(h.percent(), 0);
-        QVERIFY(h.problem().contains("ömrü"));
+        QVERIFY(h.problems().first().text.contains("ömrü"));
     }
     void problems() {
         const auto with = [](const char *key, const QVariant &v, const QStringList &warnings = {}) {
             QVariantMap a = attributes(), p = properties();
             a[key] = v;
             p["SmartCriticalWarning"] = warnings;
-            return readSsdHealth(a, p)->problem();
+            QStringList out;
+            for (const SsdProblem &problem : readSsdHealth(a, p)->problems())
+                out += problem.text;
+            return out;
         };
-        QVERIFY(with("avail_spare", 4).contains("yedek alanı"));
+        QVERIFY(with("avail_spare", 4).value(0).contains("yedek alanı"));
         QVERIFY(with("avail_spare", 5).isEmpty());
-        QVERIFY(with("media_errors", 3ull).contains("3 veri hatası"));
-        QVERIFY(with("x", 0, {"temperature"}).contains("ısındı"));
-        QVERIFY(with("media_errors", 3ull, {"temperature", "readonly"}).contains("salt okunur")); // the worst one
+        QVERIFY(with("media_errors", 3ull).value(0).contains("3 veri hatası"));
+        QVERIFY(with("x", 0, {"temperature"}).value(0).contains("ısındı"));
+        const QStringList all = with("media_errors", 3ull, {"temperature", "readonly"});
+        QCOMPARE(all.size(), 3);
+        QVERIFY(all[0].contains("salt okunur")); // the worst one
     }
 };
 QTEST_GUILESS_MAIN(TestSsd)

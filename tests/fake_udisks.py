@@ -1,4 +1,7 @@
 # Stands in for UDisks2 with one NVMe disk and a USB stick.
+# Usage: fake_udisks.py [file with "percent_used media_errors warning..."], read again at every question
+import sys
+
 from gi.repository import Gio, GLib
 
 NAME, ROOT = "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2"
@@ -28,6 +31,11 @@ SMART = {"avail_spare": V("y", 100), "spare_thresh": V("y", 5), "percent_used": 
 
 
 def called(_bus, _sender, _path, _interface, method, _args, reply):
+    if len(sys.argv) > 1:
+        with open(sys.argv[1]) as f:
+            used, errors, *warnings = f.read().split()
+        SMART.update(percent_used=V("y", int(used)), media_errors=V("t", int(errors)))
+        OBJECTS[ROOT + "/drives/Disk"][NVME]["SmartCriticalWarning"] = V("as", warnings)
     if method == "GetManagedObjects":
         reply.return_value(V("(a{oa{sa{sv}}})", (OBJECTS,)))
     else:

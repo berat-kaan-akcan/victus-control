@@ -8,6 +8,7 @@ constexpr qint64 kGapMs = 120'000;
 constexpr int kCooledBy = 10;
 constexpr int kBusyPercent = 5;
 constexpr int kQuietLooks = 3;
+constexpr qint64 kDayMs = 24 * 3600'000;
 
 bool gap(qint64 before, qint64 now)
 {
@@ -74,4 +75,35 @@ bool IdleGpuWarning::alarm(std::optional<int> utilization, qint64 nowMs)
     }
     m_warned = ++m_quiet >= kQuietLooks;
     return m_warned;
+}
+
+QString SsdWarning::alarm(const QString &disk, const SsdHealth &health, int limit, qint64 nowMs)
+{
+    static const char *const names[] = {"readonly", "degraded", "spare", "errors", "worn", "hot"};
+    QList<SsdProblem> problems = health.problems();
+    if (health.used < 100 && health.percent() <= limit)
+        problems.append({SsdProblem::Worn, QString("Sağlığı %%1 kaldı. Yeni bir disk planla, önemli dosyalarının yedeği olsun.").arg(health.percent())});
+    QJsonObject said = m_said[disk].toObject();
+    QStringList out;
+    for (const SsdProblem &p : std::as_const(problems)) {
+        const QString name = names[p.kind];
+        const bool first = !said.contains(name);
+        const qint64 before = said[name].toInteger();
+        qint64 value = nowMs;
+        bool speak = first || qAbs(nowMs - before) >= kDayMs;
+        if (p.kind == SsdProblem::Errors) {
+            value = health.mediaErrors;
+            speak = first || value > before;
+        } else if (p.kind == SsdProblem::Worn) {
+            value = health.percent();
+            speak = first || (value == 0 && before > 0);
+        }
+        if (!speak)
+            continue;
+        said[name] = value;
+        out += p.text;
+    }
+    if (!out.isEmpty())
+        m_said[disk] = said;
+    return out.join(' ');
 }

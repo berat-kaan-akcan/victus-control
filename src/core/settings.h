@@ -64,6 +64,8 @@ struct Settings {
     int warnBatteryPercent = 20;                             // KDE itself warns at 10
     bool warnGpu = true;                                     // awake without work
     int warnGpuMinutes = 15;
+    bool warnSsd = true;                                     // trouble the disk reports
+    int warnSsdHealth = 10;                                  // percent left
     QStringList gameApps, notGames;                          // names that override the automatic detection
     QList<CurvePoint> fanCurve1{{40, 0}, {50, 20}, {60, 35}, {70, 50}, {80, 75}, {90, 100}};
     QList<CurvePoint> fanCurve2{{40, 0}, {50, 20}, {60, 35}, {70, 50}, {80, 75}, {90, 100}};

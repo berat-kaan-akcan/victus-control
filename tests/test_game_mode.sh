@@ -13,7 +13,7 @@ is() { if [ "$2" == "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2', w
 # Waits for the expected state instead of a fixed time, so a busy computer does not fail the test.
 soon() { for _ in $(seq 60); do [ "$($2)" == "$3" ] && break; sleep 0.1; done; is "$1" "$($2)" "$3"; : >$R/ppd; }
 state() { echo "$(paste -sd' ' $R/ppd) $(fan)"; }
-setting() { echo "{\"memoryPressureAction\":\"nothing\",\"warnHot\":false,\"warnBattery\":false,\"warnGpu\":false$1}" >$R/config/victus-kontrol/settings.json; }
+setting() { echo "{\"memoryPressureAction\":\"nothing\",\"warnHot\":false,\"warnBattery\":false,\"warnGpu\":false,\"warnSsd\":false$1}" >$R/config/victus-kontrol/settings.json; }
 agent() { gdbus call --session --dest org.victuskontrol.Agent --object-path /org/victuskontrol/Agent --method org.victuskontrol.Agent1.$1 2>/dev/null; }
 play() { mkdir -p $R/proc/77; printf 'reaper\0SteamLaunch\0AppId=1\0--\0/s/steamapps/common/%s/run\0' "$1" >$R/proc/77/cmdline; }
 quit() { rm -r $R/proc/77; }

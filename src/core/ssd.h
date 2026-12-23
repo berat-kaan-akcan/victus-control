@@ -1,8 +1,14 @@
 #pragma once
+#include <QList>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
 #include <optional>
+
+struct SsdProblem {
+    enum Kind { ReadOnly, Degraded, Spare, Errors, Worn, Hot } kind;
+    QString text; // what is wrong and what to do
+};
 
 // What an NVMe disk says about its own wear.
 struct SsdHealth {
@@ -16,8 +22,8 @@ struct SsdHealth {
     int percent() const { return used >= 100 ? 0 : 100 - used; }
     // Hours of running until the rated life is used up at the pace so far. Empty while there is too little to tell.
     std::optional<qint64> hoursLeft() const;
-    // What needs attention, as a sentence. Empty when all is well.
-    QString problem() const;
+    // What needs attention, the worst first.
+    QList<SsdProblem> problems() const;
 };
 // From the answer to SmartGetAttributes and the properties of org.freedesktop.UDisks2.NVMe.Controller.
 // Empty when the wear is not among them.
