@@ -132,6 +132,9 @@ Q_SIGNALS:
     void gpuUseChanged();
     void disksChanged();
 
+private Q_SLOTS:
+    void readPowerProfile();
+
 private:
     void describeBattery();
     void readIntelApps(const QVariantList &holders);

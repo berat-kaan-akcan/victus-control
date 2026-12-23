@@ -4,6 +4,7 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusVariant>
 #include <QGuiApplication>
 #include <QDir>
 #include <QFile>
@@ -13,6 +14,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QSignalSpy>
 #include <QTest>
 #include <QtQml/QQmlExtensionPlugin>
 
@@ -159,6 +161,37 @@ int main(int argc, char **argv)
         QTest::qWait(QByteArray(page) == "OverviewPage" ? 6500 : 700);
         if (!shoot(QString::fromLatin1(page)))
             return 3;
+        if (QByteArray(page) == "OverviewPage") {
+            // On the charger in the quiet mode. Choosing another mode for the charger works at once, one for the
+            // battery changes nothing now, and a mode set by someone else is seen without waiting for the next reading.
+            backend->setRoot(qEnvironmentVariable("VICTUS_TEST_ROOT"));
+            const auto choose = [&](const char *source, const char *mode) {
+                QQuickItem *row = findItem(window->contentItem(), QString::fromLatin1(source));
+                QQuickItem *item = row ? findItem(row, QString("choice-") + mode) : nullptr;
+                if (!item)
+                    return false;
+                reveal(window, item);
+                QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+                return true;
+            };
+            // Just after a reading, so the next one, two seconds later, cannot hide a missing update.
+            const auto afterReading = [&] { QSignalSpy(backend, &Backend::sampled).wait(3000); };
+            const auto shows = [&](const char *mode) { return QTest::qWaitFor([&] { return backend->powerProfile() == mode; }, 500); };
+            const bool started = shows("low-power");
+            afterReading();
+            const bool chosen = choose("pluggedModes", "balanced") && shows("balanced");
+            const bool rested = choose("batteryModes", "performance") && !shows("performance") && choose("batteryModes", "low-power");
+            QDBusMessage set = QDBusMessage::createMethodCall("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                                                              "org.freedesktop.DBus.Properties", "Set");
+            set << "org.freedesktop.UPower.PowerProfiles" << "ActiveProfile" << QVariant::fromValue(QDBusVariant(QStringLiteral("performance")));
+            afterReading();
+            QDBusConnection::systemBus().call(set);
+            const bool followed = shows("performance");
+            fprintf(stderr, "mode per source: start %d, chosen %d, other source %d, followed %d\n", started, chosen, rested, followed);
+            if (!started || !chosen || !rested || !followed)
+                return 23;
+            backend->setRoot("/");
+        }
         if (QByteArray(page) == "ProfilesPage") {
             const QVariantMap before = backend->settings();
             const auto profiles = [&] { return backend->settings()["profiles"].toList(); };

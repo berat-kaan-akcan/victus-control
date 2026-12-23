@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPixmapCache>
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -37,6 +38,8 @@ QDBusMessage daemonCall(const QString &method)
 Tray::Tray(const QString &root)
     : m_telemetry(root)
 {
+    // Qt keeps every picture the panel has fetched, up to 10 MB of them. Only the last one is ever needed.
+    QPixmapCache::setCacheLimit(128);
     addChoices("Güç modu", "power", {{"low-power", "Sessiz"}, {"balanced", "Dengeli"}, {"performance", "Performans"}});
     addChoices("Fanlar", "fan", {{"auto", "Otomatik"}, {"fixed", "Sabit devir"}, {"curve", "Eğri"}, {"max", "Tam hız"}});
     m_menu.addAction("Victus Kontrol'ü aç", this, &Tray::openApp);

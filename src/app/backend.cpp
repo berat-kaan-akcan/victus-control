@@ -154,6 +154,9 @@ Backend::Backend(QObject *parent)
     m_limitTimer.setInterval(600);
     connect(&m_limitTimer, &QTimer::timeout, this, &Backend::applyMemoryLimits);
     m_unitDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/systemd/user";
+    // The desktop, the icon beside the clock or the OMEN key changed the mode: show it at once.
+    QDBusConnection::systemBus().connect("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                                         "org.freedesktop.DBus.Properties", "PropertiesChanged", this, SLOT(readPowerProfile()));
     switchWatcher();
     switchUnit("victus-tray.service", m_settings.trayIcon);
     readVersions();
@@ -913,7 +916,12 @@ void Backend::setHotkey(const QString &action)
 
 void Backend::setSourceMode(const QString &source, const QString &mode)
 {
-    finishModeChange(writeSourceMode(m_powerdevilrc, source, mode));
+    const QString problem = writeSourceMode(m_powerdevilrc, source, mode);
+    finishModeChange(problem);
+    // The choice for the power source in use counts from now on, not only once the charger comes or goes.
+    const QVariant plugged = m_now.value("plugged");
+    if (problem.isEmpty() && !mode.isEmpty() && plugged.isValid() && plugged.toBool() == (source == "plugged"))
+        setPowerProfile(mode);
 }
 
 void Backend::setSlowScreenOnBattery(bool on)
@@ -949,7 +957,12 @@ void Backend::setPowerProfile(const QString &profile)
         const QDBusPendingReply<> reply = *w;
         setError(reply.isError() ? tr("Mod değiştirilemedi: %1").arg(reply.error().message()) : QString());
         w->deleteLater();
-        m_now["powerProfile"] = m_telemetry.powerProfile();
-        Q_EMIT sampled();
+        readPowerProfile();
     });
+}
+
+void Backend::readPowerProfile()
+{
+    m_now["powerProfile"] = m_telemetry.powerProfile();
+    Q_EMIT sampled();
 }

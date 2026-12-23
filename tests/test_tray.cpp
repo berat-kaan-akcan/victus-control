@@ -6,6 +6,7 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QProcess>
 
 // Runs on a private bus with the real service on fake hardware.
@@ -48,6 +49,20 @@ private slots:
         max->trigger();
         QTRY_COMPARE(fanFile(), "0");
         QTRY_VERIFY(t.toolTip().endsWith("fanlar tam hızda"));
+    }
+    void staysSmall() {
+        // The panel asks for the picture after every change; those must not pile up.
+        Tray t(m_root.path());
+        QPixmapCache::clear();
+        int kept = 0;
+        for (int i = 0; i < 40; ++i) {
+            QPixmap big(64, 64);
+            big.fill(Qt::red);
+            QPixmapCache::insert(QString::number(i), big);
+        }
+        for (int i = 0; i < 40; ++i)
+            kept += QPixmapCache::find(QString::number(i), nullptr);
+        QVERIFY2(kept < 10, qPrintable(QString::number(kept)));
     }
     void tellsTheRemainingTime() {
         const QString battery = "sys/class/power_supply/BAT1/";

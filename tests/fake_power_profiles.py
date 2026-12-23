@@ -1,6 +1,8 @@
 # Stands in for power-profiles-daemon and appends every hold and release to a file.
 # Usage: fake_power_profiles.py <log>
+import os
 import sys
+from pathlib import Path
 from gi.repository import Gio, GLib
 
 NAME = "org.freedesktop.UPower.PowerProfiles"
@@ -10,6 +12,7 @@ XML = f"""<node><interface name="{NAME}">
 <arg type="u" direction="out"/></method>
 <method name="ReleaseProfile"><arg type="u" direction="in"/></method>
 <signal name="ProfileReleased"><arg type="u"/></signal><property name="ActiveProfile" type="s" access="readwrite"/></interface></node>"""
+PLATFORM = Path(os.environ.get("VICTUS_TEST_ROOT", "/nonexistent")) / "sys/firmware/acpi/platform_profile"
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 cookie = 0
 active = "balanced"
@@ -35,6 +38,10 @@ def chosen(_bus, _sender, _path, _interface, _name, value):
     global active
     active = value.get_string()
     log("profile " + active)
+    if PLATFORM.exists():  # the kernel's own file, which the app reads
+        PLATFORM.write_text(active.replace("power-saver", "low-power") + "\n")
+    bus.emit_signal(None, PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                    GLib.Variant("(sa{sv}as)", (NAME, {"ActiveProfile": value}, [])))
     return True
 
 

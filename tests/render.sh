@@ -20,6 +20,7 @@ W=$R/sys/class/powercap/intel-rapl-mmio:0; mkdir -p $W; echo package-0 >$W/name;
 mkdir -p $R/share/applications; printf "[Desktop Entry]\nType=Application\nName=Deneme Tarayıcısı\nExec=cat %%U\n" >$R/share/applications/test.desktop
 export XDG_DATA_DIRS=$R/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 fake limit-smi 'echo "nvidia-smi $*" >>$CALLS'
+mkdir -p $R/sys/firmware/acpi; echo low-power >$R/sys/firmware/acpi/platform_profile
 A=$R/sys/class/power_supply/ACAD; mkdir -p $A; echo Mains >$A/type; echo 1 >$A/online
 for i in $(seq 200 -4 4); do echo "$(date -d "$i days ago" +%F) $((5400 + i / 2 + i % 3)) 7007"; done | sed -E "s/ ([0-9]{2})([0-9]{2})/ \1.\2/g" >$R/battery-health
 export VICTUS_TEST_ROOT=$R
